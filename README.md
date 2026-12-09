@@ -1,36 +1,30 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# cskills
 
-## Getting Started
+Unofficial catalog of Claude Code plugins. Not affiliated with Anthropic. Spec: `../spec.md`.
 
-First, run the development server:
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm test         # normalization tests, offline (Node 22.18+ runs .ts directly)
+npm run build    # fetches the catalog once and prerenders / and /api/catalog
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` so the build's `fetch` uses it.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Where the data comes from
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- One source: `.claude-plugin/marketplace.json` of `anthropics/claude-plugins-official` (Apache-2.0), read from `raw.githubusercontent.com` with no token.
+- `src/lib/catalog/normalize.ts` turns each entry into one `Item` (name, description, author, category, origin link, skills, install commands). Entries with no `name` or no `source` are dropped and logged, and the build still passes.
+- `src/lib/catalog/index.ts` → `getCatalog()`: `'use cache'` with `cacheLife({ revalidate: 6h })`.
+  - At build time, the index is baked into the static output.
+  - After that, Next.js refreshes it in the background at most every 6 hours, when a request comes in.
+  - If GitHub is down during a refresh, the old copy keeps being served.
+  - If GitHub is down during the build, the build fails, so the last deploy stays up.
+- `GET /api/catalog` returns the whole index as JSON: `{ marketplace, lidoEm, total, descartados, itens }`.
 
-## Learn More
+## GitHub limits
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Visitors never call GitHub. The app fetches from GitHub only when it builds the index or refreshes it every 6 hours.
+- `raw.githubusercontent.com` has no documented rate limit. The GitHub REST API allows 60 requests/hour per IP without a token, or 5,000 with one. This app does not use the API yet. Listing skills from the repo tree (spec source 2) would need it, with a token kept only on the server.
