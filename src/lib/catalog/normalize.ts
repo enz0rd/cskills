@@ -13,6 +13,14 @@ export type Item = {
   homepage: string | null;
   skills: string[];
   instalar: string[]; // commands to paste into Claude Code, in order
+  seguranca: Seguranca;
+};
+
+// Security score, filled by the build-time checker (not written yet): until then nota is null.
+export type Seguranca = {
+  nota: 0 | 1 | 2 | 3 | 4 | 5 | null;
+  motivos: string[];
+  analisadoEm: string | null;
 };
 
 export type Catalog = {
@@ -113,6 +121,7 @@ export function normalize(raw: unknown, repo: string, lidoEm: string): Catalog {
         ? r.skills.flatMap((s) => (str(s) ? [str(s)!.replace(/\/$/, "").split("/").pop()!] : []))
         : [],
       instalar: [`/plugin marketplace add ${repo}`, `/plugin install ${nome}@${marketplace.nome}`],
+      seguranca: { nota: null, motivos: [], analisadoEm: null },
     });
   });
 
