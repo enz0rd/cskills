@@ -1,6 +1,6 @@
 // Reads every source and merges them. Pure apart from the injected `fetchImpl`,
 // so tests run it offline with a fake fetch.
-import { normalize, type Catalog, type Item } from "./normalize.ts";
+import { normalize, porTitulo, type Catalog, type Item } from "./normalize.ts";
 
 export type Source = { repo: string; ref: string; path: string };
 
@@ -42,7 +42,7 @@ export async function loadIndex(
       }
     }),
   );
-  const itens = lidos.flatMap(({ c }) => c.itens).sort((a, b) => a.nome.localeCompare(b.nome));
+  const itens = lidos.flatMap(({ c }) => c.itens).sort(porTitulo);
   const fontes = lidos.map(({ c, desatualizada }) => ({
     ...c.marketplace,
     lidoEm: c.lidoEm,

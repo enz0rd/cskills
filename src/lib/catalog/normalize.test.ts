@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { normalize, type Item } from "./normalize.ts";
+import { normalize, porTitulo, type Item } from "./normalize.ts";
 
 const REPO = "anthropics/claude-plugins-official";
 const raw = JSON.parse(
@@ -82,4 +82,25 @@ test("garbage input gives an empty catalog, not a crash", () => {
   const empty = normalize(null, REPO, "x");
   assert.equal(empty.total, 0);
   assert.equal(empty.marketplace.nome, "claude-plugins-official");
+});
+
+test("B1: sorts by the shown title, ignoring case and accents", () => {
+  const item = (titulo: string, id = titulo) => ({ titulo, id }) as Item;
+  const ordem = [item("Zeta"), item("beta"), item("Ábaco"), item("alfa"), item("Beta", "beta@b")]
+    .sort(porTitulo)
+    .map((i) => i.id);
+  assert.deepEqual(ordem, ["Ábaco", "alfa", "beta", "beta@b", "Zeta"]);
+});
+
+test("B1: displayName decides the position, not the install name", () => {
+  const raw = {
+    name: "m",
+    plugins: [
+      { name: "zz-plugin", displayName: "Alpha Tool", source: "./a" },
+      { name: "aa-plugin", displayName: "Omega", source: "./b" },
+      { name: "mm-plugin", source: "./c" },
+    ],
+  };
+  const titulos = normalize(raw, "o/r", "x").itens.map((i) => i.titulo);
+  assert.deepEqual(titulos, ["Alpha Tool", "mm-plugin", "Omega"]);
 });

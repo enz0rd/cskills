@@ -25,6 +25,12 @@ export type Catalog = {
 
 type Raw = Record<string, unknown>;
 
+// List order (bug B1): by the name shown (titulo = displayName or nome), ignoring
+// case and accents; id breaks ties so the order is stable.
+const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });
+export const porTitulo = (a: Item, b: Item) =>
+  collator.compare(a.titulo, b.titulo) || a.id.localeCompare(b.id);
+
 const str = (v: unknown): string | null =>
   typeof v === "string" && v.trim() ? v.trim() : null;
 
@@ -110,6 +116,6 @@ export function normalize(raw: unknown, repo: string, lidoEm: string): Catalog {
     });
   });
 
-  itens.sort((a, b) => a.nome.localeCompare(b.nome));
+  itens.sort(porTitulo);
   return { marketplace, lidoEm, total: itens.length, descartados, itens };
 }
