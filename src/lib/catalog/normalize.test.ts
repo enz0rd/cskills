@@ -1,0 +1,85 @@
+// Runs offline on a trimmed copy of the real marketplace.json (__fixtures__).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { normalize, type Item } from "./normalize.ts";
+
+const REPO = "anthropics/claude-plugins-official";
+const raw = JSON.parse(
+  readFileSync(new URL("./__fixtures__/marketplace.sample.json", import.meta.url), "utf8"),
+);
+const cat = normalize(raw, REPO, "2026-12-09T00:00:00.000Z");
+const get = (nome: string): Item => cat.itens.find((i) => i.nome === nome)!;
+
+test("keeps valid entries, drops broken ones with a reason", () => {
+  assert.equal(cat.total, 5);
+  assert.deepEqual(cat.descartados, [
+    { indice: 5, motivo: "sem name" },
+    { indice: 6, motivo: "sem source" },
+  ]);
+});
+
+test("sorts by name and builds unique ids", () => {
+  assert.deepEqual(
+    cat.itens.map((i) => i.id),
+    [
+      "42crunch-api-security-testing@claude-plugins-official",
+      "agent-sdk-dev@claude-plugins-official",
+      "ai-plugins@claude-plugins-official",
+      "box@claude-plugins-official",
+      "xcode@claude-plugins-official",
+    ],
+  );
+});
+
+test("install commands follow the documented format", () => {
+  assert.deepEqual(get("box").instalar, [
+    "/plugin marketplace add anthropics/claude-plugins-official",
+    "/plugin install box@claude-plugins-official",
+  ]);
+});
+
+test("resolves the origin link for every source kind", () => {
+  assert.deepEqual(get("agent-sdk-dev").origem, {
+    tipo: "relativo",
+    url: "https://github.com/anthropics/claude-plugins-official/tree/main/plugins/agent-sdk-dev",
+  });
+  assert.deepEqual(get("42crunch-api-security-testing").origem, {
+    tipo: "git-subdir",
+    url: "https://github.com/42Crunch-AI/claude-plugins/tree/v1.5.5/plugins/api-security-testing",
+  });
+  assert.deepEqual(get("ai-plugins").origem, {
+    tipo: "url",
+    url: "https://github.com/endorlabs/ai-plugins",
+  });
+  // "command" has no repository: falls back to the homepage
+  assert.deepEqual(get("xcode").origem, {
+    tipo: "command",
+    url: "https://developer.apple.com/xcode/",
+  });
+});
+
+test("every item has an https origin (spec F5.3)", () => {
+  for (const i of cat.itens) assert.match(i.origem.url ?? "", /^https:\/\//, i.id);
+});
+
+test("optional fields: missing author/category become null, displayName and skills are read", () => {
+  const ai = get("ai-plugins");
+  assert.equal(ai.autor, null);
+  assert.equal(ai.categoria, null);
+  assert.equal(get("xcode").titulo, "Xcode");
+  assert.equal(get("agent-sdk-dev").titulo, "agent-sdk-dev");
+  assert.deepEqual(get("box").skills, [
+    "box",
+    "box-legal-workflows",
+    "box-legal-workflows-contract",
+    "box-legal-workflows-intake",
+    "box-legal-workflows-ma",
+  ]);
+});
+
+test("garbage input gives an empty catalog, not a crash", () => {
+  const empty = normalize(null, REPO, "x");
+  assert.equal(empty.total, 0);
+  assert.equal(empty.marketplace.nome, "claude-plugins-official");
+});
