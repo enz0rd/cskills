@@ -15,14 +15,14 @@ Behind an HTTP proxy, set `NODE_USE_ENV_PROXY=1` so the build's `fetch` uses it.
 
 ## Where the data comes from
 
-- One source: `.claude-plugin/marketplace.json` of `anthropics/claude-plugins-official` (Apache-2.0), read from `raw.githubusercontent.com` with no token.
+- Sources are listed in `src/lib/catalog/sources.json`. Per spec D7 it holds only `anthropics/claude-plugins-official` (`.claude-plugin/marketplace.json`, Apache-2.0), read from `raw.githubusercontent.com` with no token.
 - `src/lib/catalog/normalize.ts` turns each entry into one `Item` (name, description, author, category, origin link, skills, install commands). Entries with no `name` or no `source` are dropped and logged, and the build still passes.
 - `src/lib/catalog/index.ts` → `getCatalog()`: `'use cache'` with `cacheLife({ revalidate: 6h })`.
   - At build time, the index is baked into the static output.
   - After that, Next.js refreshes it in the background at most every 6 hours, when a request comes in.
   - If GitHub is down during a refresh, the old copy keeps being served.
   - If GitHub is down during the build, the build fails, so the last deploy stays up.
-- `GET /api/catalog` returns the whole index as JSON: `{ marketplace, lidoEm, total, descartados, itens }`.
+- `GET /api/catalog` returns the whole index as JSON: `{ lidoEm, total, fontes, itens }` (`fontes` = per-marketplace count and dropped entries).
 
 ## GitHub limits
 

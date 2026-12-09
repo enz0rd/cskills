@@ -1,0 +1,3 @@
+[
+  { "repo": "anthropics/claude-plugins-official", "ref": "main", "path": ".claude-plugin/marketplace.json" }
+]
