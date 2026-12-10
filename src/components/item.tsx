@@ -11,7 +11,7 @@ import { SAUDE_SO_COM_TOKEN } from "@/lib/seguranca/rubrica";
 import { cn } from "@/lib/utils";
 import { Comando, FocarAoAbrir, Voltar } from "./detalhe";
 import { btnContorno, btnPrimario, Etiqueta, Fonte } from "./lista";
-import { CORES, Escudo } from "./nota";
+import { CORES, coresNota, Escudo } from "./nota";
 
 type Props = { i: Item; lidoEm: string; comToken: boolean };
 
@@ -213,6 +213,7 @@ async function PainelSeguranca({ i, comToken }: { i: Item; comToken: boolean }) 
       </a>
     );
   };
+  const desde = s.desatualizadoDesde ? formatarDia(s.desatualizadoDesde, locale) : null;
   const dataAnalise = s.analisadoEm ? formatarDia(s.analisadoEm, locale) : null;
   const sha = commitCurto(s.commit);
 
@@ -220,7 +221,7 @@ async function PainelSeguranca({ i, comToken }: { i: Item; comToken: boolean }) 
     <section
       aria-labelledby="seguranca"
       data-faixa={f}
-      className={cn("mt-8 rounded-lg border bg-card p-4 min-[480px]:p-5", CORES[f].split(" ").find((c) => c.startsWith("border-")), f === "none" && "border-dashed")}
+      className={cn("mt-8 rounded-lg border bg-card p-4 min-[480px]:p-5", coresNota(s.nota).split(" ").find((c) => c.startsWith("border-")), f === "none" && "border-dashed")}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <h2 id="seguranca" className="text-xl font-bold">
@@ -230,7 +231,16 @@ async function PainelSeguranca({ i, comToken }: { i: Item; comToken: boolean }) 
           {t("comoCalculamos")}
         </Link>
       </div>
-      <div className={cn("mt-1 flex items-center gap-4 rounded-sm border p-4", CORES[f])}>
+      {desde && (
+        <p
+          title={t("desatualizadoTitulo")}
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-dashed border-warn-border bg-warn px-2.5 py-0.5 text-[13px] font-semibold text-warn-foreground"
+        >
+          <span aria-hidden>!</span>
+          {t("desatualizadoDesde", { data: desde })}
+        </p>
+      )}
+      <div className={cn("mt-1 flex items-center gap-4 rounded-sm border p-4", coresNota(s.nota))}>
         <Escudo f={f} className="size-10 max-[479px]:hidden" />
         <p className="m-0 flex-none text-[40px] leading-none font-extrabold tabular-nums">
           {s.nota == null ? "—" : s.nota}
@@ -246,7 +256,7 @@ async function PainelSeguranca({ i, comToken }: { i: Item; comToken: boolean }) 
               ))}
             </div>
           )}
-          <p className="text-[13px]">{tn(`longo${s.nota == null ? "Nulo" : s.nota}`)}</p>
+          <p className="text-[13px]">{tn(`longo${s.nota == null ? "Nulo" : s.nota === 0 && !portaoDe(s) ? 1 : s.nota}`)}</p>
         </div>
       </div>
 
@@ -259,11 +269,11 @@ async function PainelSeguranca({ i, comToken }: { i: Item; comToken: boolean }) 
         <>
           <h3 className="mt-5 mb-2 text-[15px] font-bold">{t("sinais")}</h3>
           {motivos.length ? (
-            <ul className="m-0 grid list-none gap-2.5 p-0">
+            <ul className="m-0 grid list-none grid-cols-[minmax(0,1fr)] gap-2.5 p-0">
               {motivos.map((m, k) => {
                 const p = peso(m);
                 return (
-                  <li key={`${m.codigo}-${k}`} className="flex items-start gap-2.5 text-[15px]">
+                  <li key={`${m.codigo}-${k}`} className="flex min-w-0 items-start gap-2.5 text-[15px]">
                     <span aria-hidden className={cn("mt-px grid size-[22px] flex-none place-items-center rounded-full border text-[13px] font-extrabold", SIMBOLO[m.tipo].cor)}>
                       {SIMBOLO[m.tipo].s}
                     </span>
@@ -274,6 +284,11 @@ async function PainelSeguranca({ i, comToken }: { i: Item; comToken: boolean }) 
                         {m.arquivo && <span aria-hidden>·</span>}
                         {arquivo(m)}
                       </span>
+                      {m.trecho && (
+                        <code title={t("trechoDaLinha")} className="mt-1 block max-w-full overflow-x-auto rounded-sm bg-muted px-2 py-1 font-mono text-xs whitespace-pre text-foreground">
+                          {m.trecho}
+                        </code>
+                      )}
                     </span>
                     <span className="flex-none text-sm font-semibold tabular-nums">
                       <span aria-hidden={p.sr ? true : undefined}>{p.v}</span>
@@ -316,13 +331,13 @@ async function Alerta({ i }: { i: Item }) {
   const n = i.seguranca.nota;
   if (n == null || n > 2) return null;
   const portao = portaoDe(i.seguranca);
-  if (n === 0)
+  if (n === 0 && portao)
     return (
       <div role="note" className={cn("mt-4 flex items-start gap-3 rounded-sm border p-4 font-semibold", CORES.bad)}>
         <Escudo f="bad" className="mt-0.5 size-[22px]" />
         <div>
-          <p>{portao ? t("aviso0", { motivo: tn("grave", { motivo: textoMotivo(portao.codigo, locale) }) }) : t("aviso0SemPortao")}</p>
-          <p className="mt-1 font-normal">{portao ? t("aviso0b") : t("aviso0bSemPortao")}</p>
+          <p>{t("aviso0", { motivo: tn("grave", { motivo: textoMotivo(portao.codigo, locale) }) })}</p>
+          <p className="mt-1 font-normal">{t("aviso0b")}</p>
         </div>
       </div>
     );

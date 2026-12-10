@@ -14,6 +14,14 @@ export const CORES: Record<Faixa, string> = {
   none: "bg-none text-none-foreground border-none-border border-dashed",
 };
 
+// 5 and 4 are two greens (brand decision 2): green and lime. Other levels follow the band.
+export const coresNota = (nota: Seguranca["nota"]) =>
+  nota === 5
+    ? "bg-score-5 text-score-5-foreground border-score-5-border"
+    : nota === 4
+      ? "bg-score-4 text-score-4-foreground border-score-4-border"
+      : CORES[faixa(nota)];
+
 const ESCUDO = "M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z";
 const MARCA: Record<Faixa, string> = {
   good: "m8.5 12 2.5 2.5 4.5-5",
@@ -40,7 +48,7 @@ export function SeloNota({ nota, className }: { nota: Seguranca["nota"]; classNa
       data-nota={nota ?? "nulo"}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1.5 text-[13px] leading-snug whitespace-nowrap",
-        CORES[f],
+        coresNota(nota),
         className,
       )}
     >

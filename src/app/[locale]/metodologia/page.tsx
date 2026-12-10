@@ -6,7 +6,7 @@ import { SeloNota } from "@/components/nota";
 import { wrap } from "@/components/site";
 import { alternativas } from "@/lib/ui/alternativas";
 import { textoMotivo } from "@/lib/ui/nota";
-import { PESOS, RUBRICA_VERSAO, SAUDE_MAX, SAUDE_SO_COM_TOKEN, type Codigo } from "@/lib/seguranca/rubrica";
+import { DOMINIOS_CONHECIDOS, PESOS, RUBRICA_VERSAO, SAUDE_MAX, SAUDE_SO_COM_TOKEN, type Codigo } from "@/lib/seguranca/rubrica";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("metodologia");
@@ -91,6 +91,13 @@ export default async function Metodologia() {
 
         <h2 className={h2}>{t("conta")}</h2>
         <p>{t("contaTexto")}</p>
+
+        <h2 className={h2}>{t("download")}</h2>
+        <p>{t("downloadTexto")}</p>
+        <p className="mt-2 rounded-sm bg-muted px-3.5 py-3 font-mono text-xs leading-relaxed wrap-anywhere">{[...DOMINIOS_CONHECIDOS].join(" · ")}</p>
+
+        <h2 className={h2}>{t("ocultoTitulo")}</h2>
+        <p>{t("ocultoTexto")}</p>
 
         <h2 className={h2}>{t("naoAvaliado")}</h2>
         <ul className={lista}>

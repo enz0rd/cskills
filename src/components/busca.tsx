@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { Simbolo } from "./marca";
 import { useLocale, useTranslations } from "next-intl";
 import { trocarParametros } from "@/lib/ui/indice";
 
@@ -12,7 +12,7 @@ export function CampoBusca(props: React.ComponentProps<"input">) {
       <label htmlFor="busca" className="sr-only">
         {t("rotulo")}
       </label>
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-muted-foreground" />
+      <Simbolo className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
       <input
         id="busca"
         type="search"

@@ -104,3 +104,7 @@ O índice também guarda `falhasDesde` (estado do indexador para F6.5; o site n�
 - Com `GITHUB_TOKEN` (só no indexador, nunca no site):
   - busca de código: até 10 páginas, 10 por minuto, parando em 403 ou 429;
   - API REST: uma chamada por repositório, para a saúde do repositório.
+
+## Marca
+
+O nome, o logo, o símbolo e o favicon do cskills são © enz0rd, **todos os direitos reservados** (sem licença Creative Commons). A licença do código do site é a do repositório e não cobre a marca. Os arquivos da marca ficam em `../design/marca/`.

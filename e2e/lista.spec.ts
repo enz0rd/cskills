@@ -108,3 +108,20 @@ test.describe("F8.2 redirecionamento sem prefixo", () => {
     });
   });
 });
+
+test.describe("QA B6/B7", () => {
+  test("B6 busca cujos achados são só nota 0 não diz 'Nada encontrado' e oferece mostrar", async ({ page }) => {
+    await page.goto("/pt?q=teamcity-cli");
+    await expect(page.getByRole("heading", { name: /Nenhum item com nota 1 ou mais/ })).toBeVisible();
+    await expect(page.getByText("Nada encontrado")).toHaveCount(0);
+    await page.getByRole("button", { name: /Mostrar \d+ item/ }).click();
+    await expect(page).toHaveURL(/notaMin=0/);
+    await expect(page.locator("#lista h2 a").first()).toHaveText(/teamcity-cli/);
+  });
+
+  test("B7 cabeçalho Link não traz hreflang (o HTML é o único sinal)", async ({ request }) => {
+    const r = await request.get("/pt/sobre");
+    expect(r.headers()["link"] ?? "").not.toMatch(/hreflang/i);
+    expect(await r.text()).toMatch(/hrefLang="x-default" href="https:\/\/[^"]+\/en\/sobre"/);
+  });
+});

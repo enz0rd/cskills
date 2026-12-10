@@ -5,75 +5,171 @@
 /* Dark theme follows the system (design handoff §1.1); no theme toggle in the MVP. */
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
+/* Tokens de marca v1 (design/marca/tokens.css). Única mudança local: score-4 usa lima (--lime-*). */
 :root {
   color-scheme: light dark;
   --radius: 0.75rem;
-  --background: #ffffff;        --foreground: #09090b;
-  --card: #ffffff;              --card-foreground: #09090b;
-  --popover: #ffffff;           --popover-foreground: #09090b;
-  --primary: #4338ca;           --primary-foreground: #ffffff;
-  --secondary: #f4f4f5;         --secondary-foreground: #18181b;
-  --muted: #f4f4f5;             --muted-foreground: #52525b;
-  --accent: #f4f4f5;            --accent-foreground: #18181b;
-  --destructive: #dc2626;
-  --border: #e4e4e7;            --input: #71717a;
-  --ring: #6366f1;
-  --tag: #eef2ff;               --tag-foreground: #3730a3;
-  --code: #18181b;              --code-foreground: #fafafa;  --code-border: #27272a;  --code-hover: #27272a;
-  --success: #4ade80;
-  --success-text: #15803d;
-  --warning: #a16207;
-  /* Security score bands (design handoff §7.2). "none" = not rated: neutral, neither good nor bad (D11). */
-  --good-bg: #dcfce7; --good-fg: #166534; --good-bd: #86efac;
-  --warn-bg: #fef3c7; --warn-fg: #92400e; --warn-bd: #fcd34d;
-  --high-bg: #ffedd5; --high-fg: #9a3412; --high-bd: #fdba74;
-  --bad-bg: #fee2e2;  --bad-fg: #991b1b;  --bad-bd: #fca5a5;
-  --none-bg: #f4f4f5; --none-fg: #3f3f46; --none-bd: #a1a1aa;
+  --background: #ffffff; /* oklch(100.00% 0.0000 0.00) */
+  --foreground: #09090b; /* oklch(14.08% 0.0044 285.82) */
+  --card: #ffffff; /* oklch(100.00% 0.0000 0.00) */
+  --card-foreground: #09090b; /* oklch(14.08% 0.0044 285.82) */
+  --popover: #ffffff; /* oklch(100.00% 0.0000 0.00) */
+  --popover-foreground: #09090b; /* oklch(14.08% 0.0044 285.82) */
+  --primary: #4338ca; /* oklch(45.68% 0.2146 277.02) */
+  --primary-foreground: #ffffff; /* oklch(100.00% 0.0000 0.00) */
+  --secondary: #f4f4f5; /* oklch(96.74% 0.0013 286.38) */
+  --secondary-foreground: #18181b; /* oklch(21.03% 0.0059 285.89) */
+  --muted: #f4f4f5; /* oklch(96.74% 0.0013 286.38) */
+  --muted-foreground: #52525b; /* oklch(44.19% 0.0146 285.79) */
+  --accent: #f4f4f5; /* oklch(96.74% 0.0013 286.38) */
+  --accent-foreground: #18181b; /* oklch(21.03% 0.0059 285.89) */
+  --highlight: #0e7490; /* oklch(51.98% 0.0936 223.13) */
+  --highlight-foreground: #ffffff; /* oklch(100.00% 0.0000 0.00) */
+  --highlight-subtle: #ecfeff; /* oklch(98.41% 0.0189 200.87) */
+  --highlight-subtle-foreground: #155e75; /* oklch(45.00% 0.0771 224.28) */
+  --destructive: #b91c1c; /* oklch(50.54% 0.1905 27.52) */
+  --border: #e4e4e7; /* oklch(91.97% 0.0040 286.32) */
+  --input: #71717a; /* oklch(55.17% 0.0138 285.94) */
+  --ring: #6366f1; /* oklch(58.54% 0.2041 277.12) */
+  --tag: #eef2ff; /* oklch(96.19% 0.0179 272.31) */
+  --tag-foreground: #3730a3; /* oklch(39.84% 0.1773 277.37) */
+  --code: #18181b; /* oklch(21.03% 0.0059 285.89) */
+  --code-foreground: #fafafa; /* oklch(98.51% 0.0000 0.00) */
+  --code-border: #27272a; /* oklch(27.39% 0.0055 286.03) */
+  --code-hover: #27272a; /* oklch(27.39% 0.0055 286.03) */
+  --success: #4ade80; /* oklch(80.03% 0.1821 151.71) */
+  --success-text: #15803d; /* oklch(52.73% 0.1371 150.07) */
+  --warning: #a16207; /* oklch(55.38% 0.1207 66.44) */
+  --info: #4338ca; /* oklch(45.68% 0.2146 277.02) */
+  --good-bg: #dcfce7; /* oklch(96.24% 0.0434 156.74) */
+  --good-fg: #14532d; /* oklch(39.25% 0.0896 152.54) */
+  --good-bd: #16a34a; /* oklch(62.71% 0.1699 149.21) */
+  --warn-bg: #fef3c7; /* oklch(96.19% 0.0580 95.62) */
+  --warn-fg: #78350f; /* oklch(41.37% 0.1054 45.90) */
+  --warn-bd: #b45309; /* oklch(55.53% 0.1455 49.00) */
+  --high-bg: #ffedd5; /* oklch(95.42% 0.0372 75.16) */
+  --high-fg: #7c2d12; /* oklch(40.84% 0.1165 38.17) */
+  --high-bd: #c2410c; /* oklch(55.34% 0.1739 38.40) */
+  --bad-bg: #fee2e2; /* oklch(93.56% 0.0309 17.72) */
+  --bad-fg: #7f1d1d; /* oklch(39.58% 0.1331 25.72) */
+  --bad-bd: #dc2626; /* oklch(57.71% 0.2152 27.33) */
+  --none-bg: #f4f4f5; /* oklch(96.74% 0.0013 286.38) */
+  --none-fg: #3f3f46; /* oklch(37.03% 0.0119 285.81) */
+  --none-bd: #71717a; /* oklch(55.17% 0.0138 285.94) */
+  --lime-bg: #ecfccb; --lime-fg: #365314; --lime-bd: #4d7c0f; /* texto 8,05:1, borda 4,99:1 */
+
+  /* Escala da nota (D11). Cada nível aponta para uma faixa; para separar 4 de 5, troque só o alias. */
+  --score-5-bg: var(--good-bg); --score-5-fg: var(--good-fg); --score-5-bd: var(--good-bd);
+  --score-4-bg: var(--lime-bg); --score-4-fg: var(--lime-fg); --score-4-bd: var(--lime-bd); /* 4 = lima, 5 = verde (decisão 2) */
+  --score-3-bg: var(--warn-bg); --score-3-fg: var(--warn-fg); --score-3-bd: var(--warn-bd);
+  --score-2-bg: var(--high-bg); --score-2-fg: var(--high-fg); --score-2-bd: var(--high-bd);
+  --score-1-bg: var(--bad-bg);  --score-1-fg: var(--bad-fg);  --score-1-bd: var(--bad-bd);
+  --score-0-bg: var(--bad-bg);  --score-0-fg: var(--bad-fg);  --score-0-bd: var(--bad-bd);
+  --score-none-bg: var(--none-bg); --score-none-fg: var(--none-fg); --score-none-bd: var(--none-bd); /* tracejado + "?" */
+
+  /* Cores fixas da marca (logo, favicon, materiais). Não mudam com o tema. */
+  --brand-anil: #4338ca;  /* oklch(45.68% 0.2146 277.02) primária */
+  --brand-anil-claro: #a5b4fc; /* oklch(78.53% 0.1041 274.71) primária no escuro */
+  --brand-ciano: #0e7490; /* oklch(51.98% 0.0936 223.13) realce */
+  --brand-ciano-claro: #67e8f9; /* oklch(86.51% 0.1153 207.08) realce no escuro */
+  --brand-tinta: #09090b; /* oklch(14.08% 0.0044 285.82) secundária (texto, wordmark) */
 }
+
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #09090b;        --foreground: #fafafa;
-    --card: #111113;              --card-foreground: #fafafa;
-    --popover: #111113;           --popover-foreground: #fafafa;
-    --primary: #a5b4fc;           --primary-foreground: #1e1b4b;
-    --secondary: #1c1c1f;         --secondary-foreground: #fafafa;
-    --muted: #1c1c1f;             --muted-foreground: #a1a1aa;
-    --accent: #1c1c1f;            --accent-foreground: #fafafa;
-    --destructive: #f87171;
-    --border: #27272a;            --input: #71717a;
-    --ring: #818cf8;
-    --tag: #1e1b4b;               --tag-foreground: #c7d2fe;
-    --code: #000000;              --code-foreground: #fafafa;  --code-border: #27272a;  --code-hover: #18181b;
-    --success: #4ade80;           --success-text: #4ade80;
-    --warning: #facc15;
-    --good-bg: #052e16; --good-fg: #86efac; --good-bd: #166534;
-    --warn-bg: #422006; --warn-fg: #fcd34d; --warn-bd: #854d0e;
-    --high-bg: #431407; --high-fg: #fdba74; --high-bd: #9a3412;
-    --bad-bg: #450a0a;  --bad-fg: #fca5a5;  --bad-bd: #991b1b;
-    --none-bg: #1c1c1f; --none-fg: #d4d4d8; --none-bd: #71717a;
+    --background: #09090b; /* oklch(14.08% 0.0044 285.82) */
+    --foreground: #fafafa; /* oklch(98.51% 0.0000 0.00) */
+    --card: #111113; /* oklch(17.85% 0.0041 285.98) */
+    --card-foreground: #fafafa; /* oklch(98.51% 0.0000 0.00) */
+    --popover: #111113; /* oklch(17.85% 0.0041 285.98) */
+    --popover-foreground: #fafafa; /* oklch(98.51% 0.0000 0.00) */
+    --primary: #a5b4fc; /* oklch(78.53% 0.1041 274.71) */
+    --primary-foreground: #1e1b4b; /* oklch(25.73% 0.0861 281.29) */
+    --secondary: #1c1c1f; /* oklch(22.77% 0.0057 285.93) */
+    --secondary-foreground: #fafafa; /* oklch(98.51% 0.0000 0.00) */
+    --muted: #1c1c1f; /* oklch(22.77% 0.0057 285.93) */
+    --muted-foreground: #a1a1aa; /* oklch(71.18% 0.0129 286.07) */
+    --accent: #1c1c1f; /* oklch(22.77% 0.0057 285.93) */
+    --accent-foreground: #fafafa; /* oklch(98.51% 0.0000 0.00) */
+    --highlight: #67e8f9; /* oklch(86.51% 0.1153 207.08) */
+    --highlight-foreground: #083344; /* oklch(30.18% 0.0541 229.70) */
+    --highlight-subtle: #083344; /* oklch(30.18% 0.0541 229.70) */
+    --highlight-subtle-foreground: #a5f3fc; /* oklch(91.67% 0.0772 205.04) */
+    --destructive: #f87171; /* oklch(71.06% 0.1661 22.22) */
+    --border: #27272a; /* oklch(27.39% 0.0055 286.03) */
+    --ring: #818cf8; /* oklch(68.01% 0.1583 276.93) */
+    --tag: #1e1b4b; /* oklch(25.73% 0.0861 281.29) */
+    --tag-foreground: #c7d2fe; /* oklch(86.99% 0.0622 274.04) */
+    --code: #000000; /* oklch(0.00% 0.0000 0.00) */
+    --code-hover: #18181b; /* oklch(21.03% 0.0059 285.89) */
+    --success-text: #4ade80; /* oklch(80.03% 0.1821 151.71) */
+    --warning: #facc15; /* oklch(86.06% 0.1731 91.94) */
+    --info: #a5b4fc; /* oklch(78.53% 0.1041 274.71) */
+    --good-bg: #052e16; /* oklch(26.64% 0.0628 152.93) */
+    --good-fg: #86efac; /* oklch(87.12% 0.1363 154.45) */
+    --good-bd: #22c55e; /* oklch(72.27% 0.1920 149.58) */
+    --warn-bg: #422006; /* oklch(28.57% 0.0639 53.81) */
+    --warn-fg: #fcd34d; /* oklch(87.90% 0.1534 91.61) */
+    --warn-bd: #f59e0b; /* oklch(76.86% 0.1647 70.08) */
+    --high-bg: #431407; /* oklch(26.59% 0.0762 36.26) */
+    --high-fg: #fdba74; /* oklch(83.66% 0.1165 66.29) */
+    --high-bd: #f97316; /* oklch(70.49% 0.1867 47.60) */
+    --bad-bg: #450a0a; /* oklch(25.75% 0.0886 26.04) */
+    --bad-fg: #fca5a5; /* oklch(80.77% 0.1035 19.57) */
+    --bad-bd: #ef4444; /* oklch(63.68% 0.2078 25.33) */
+    --none-bg: #1c1c1f; /* oklch(22.77% 0.0057 285.93) */
+    --none-fg: #d4d4d8; /* oklch(87.11% 0.0055 286.29) */
+    --none-bd: #8b8b94; /* oklch(63.97% 0.0133 286.02) */
+    --lime-bg: #1a2e05; --lime-fg: #d9f99d; --lime-bd: #84cc16; /* texto 12,5:1, borda 10,1:1 */
   }
 }
 
 @theme inline {
-  --color-background: var(--background);  --color-foreground: var(--foreground);
-  --color-card: var(--card);              --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);        --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);        --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);    --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);            --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);          --color-accent-foreground: var(--accent-foreground);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-highlight-subtle: var(--highlight-subtle);
+  --color-highlight-subtle-foreground: var(--highlight-subtle-foreground);
   --color-destructive: var(--destructive);
-  --color-border: var(--border);          --color-input: var(--input);  --color-ring: var(--ring);
-  --color-tag: var(--tag);                --color-tag-foreground: var(--tag-foreground);
-  --color-code: var(--code);              --color-code-foreground: var(--code-foreground);
-  --color-code-border: var(--code-border); --color-code-hover: var(--code-hover);
-  --color-success: var(--success);        --color-success-text: var(--success-text);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-tag: var(--tag);
+  --color-tag-foreground: var(--tag-foreground);
+  --color-code: var(--code);
+  --color-code-foreground: var(--code-foreground);
+  --color-code-border: var(--code-border);
+  --color-code-hover: var(--code-hover);
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
   --color-warning: var(--warning);
+  --color-info: var(--info);
   --color-good: var(--good-bg); --color-good-foreground: var(--good-fg); --color-good-border: var(--good-bd);
   --color-warn: var(--warn-bg); --color-warn-foreground: var(--warn-fg); --color-warn-border: var(--warn-bd);
   --color-high: var(--high-bg); --color-high-foreground: var(--high-fg); --color-high-border: var(--high-bd);
-  --color-bad: var(--bad-bg);   --color-bad-foreground: var(--bad-fg);   --color-bad-border: var(--bad-bd);
+  --color-bad: var(--bad-bg); --color-bad-foreground: var(--bad-fg); --color-bad-border: var(--bad-bd);
   --color-none: var(--none-bg); --color-none-foreground: var(--none-fg); --color-none-border: var(--none-bd);
+  --color-score-5: var(--score-5-bg); --color-score-5-foreground: var(--score-5-fg); --color-score-5-border: var(--score-5-bd);
+  --color-score-4: var(--score-4-bg); --color-score-4-foreground: var(--score-4-fg); --color-score-4-border: var(--score-4-bd);
+  --color-score-3: var(--score-3-bg); --color-score-3-foreground: var(--score-3-fg); --color-score-3-border: var(--score-3-bd);
+  --color-score-2: var(--score-2-bg); --color-score-2-foreground: var(--score-2-fg); --color-score-2-border: var(--score-2-bd);
+  --color-score-1: var(--score-1-bg); --color-score-1-foreground: var(--score-1-fg); --color-score-1-border: var(--score-1-bd);
+  --color-score-0: var(--score-0-bg); --color-score-0-foreground: var(--score-0-fg); --color-score-0-border: var(--score-0-bd);
+  --color-score-none: var(--score-none-bg); --color-score-none-foreground: var(--score-none-fg); --color-score-none-border: var(--score-none-bd);
+  --color-brand-anil: var(--brand-anil); --color-brand-ciano: var(--brand-ciano); --color-brand-tinta: var(--brand-tinta);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

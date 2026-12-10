@@ -89,11 +89,28 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
     corpo = mostrados ? (
       <Grade cartoes={resultado.cartoes.slice(0, n)} onAbrir={abrir} />
     ) : (
-      <Aviso titulo={f.q ? t("vazioBusca", { q: f.q }) : t("vazioFiltro")} texto={t("vazioTexto")}>
-        <button type="button" className={btnPrimario} onClick={limpar}>
-          {f.q ? t("limparBusca") : t("tirarFiltros")}
-        </button>
-      </Aviso>
+      // B6: every match is a hidden score-0 item. Saying "nothing found" would be false.
+      ocultos > 0 ? (
+        <Aviso
+          titulo={f.q ? t("vazioSoOcultosBusca", { q: f.q }) : t("vazioSoOcultosFiltro")}
+          texto={t("vazioSoOcultosTexto", { n: ocultos })}
+        >
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" className={btnPrimario} onClick={() => mudar({ notaMin: 0 })}>
+              {t("mostrarOcultos", { n: ocultos })}
+            </button>
+            <button type="button" className={btnContorno} onClick={limpar}>
+              {f.q ? t("limparBusca") : t("tirarFiltros")}
+            </button>
+          </div>
+        </Aviso>
+      ) : (
+        <Aviso titulo={f.q ? t("vazioBusca", { q: f.q }) : t("vazioFiltro")} texto={t("vazioTexto")}>
+          <button type="button" className={btnPrimario} onClick={limpar}>
+            {f.q ? t("limparBusca") : t("tirarFiltros")}
+          </button>
+        </Aviso>
+      )
     );
   } else if (erro) {
     corpo = (

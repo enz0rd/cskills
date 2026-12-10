@@ -19,8 +19,8 @@ export function generateStaticParams() {
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("meta");
   return {
-    // Planned domain (spec D9); only used to make the hreflang links absolute.
-    metadataBase: new URL("https://cskills.enz0rd.com"),
+    // Planned domain (spec D9), overridable per environment; makes hreflang and icons absolute.
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://cskills.enz0rd.com"),
     title: { default: "cskills", template: "%s · cskills" },
     description: t("descricao"),
   };

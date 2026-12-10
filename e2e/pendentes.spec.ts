@@ -73,6 +73,8 @@ test.describe("Interface", () => {
     const lista = new URL(page.url()).pathname;
     page.on("request", (r) => {
       const u = new URL(r.url());
+      // Also static JS chunks of those prefetched pages (code, not data; its chunk split moved with the logo/footer changes).
+      if (u.pathname.startsWith("/_next/static/")) return;
       if (!(u.searchParams.has("_rsc") && u.pathname !== lista)) pedidos.push(r.url());
     });
     await busca(page).focus();
@@ -399,6 +401,7 @@ test.describe("Interface", () => {
       await page.keyboard.press("Tab");
       const f = page.locator(":focus");
       if (nome === "#busca") await expect(f).toHaveAttribute("id", "busca");
+      else if (nome === "cskills") await expect(f).toHaveAccessibleName(/^cskills/); // logo link: SVG + aria-label
       else await expect(f).toContainText(nome);
       expect(await focoVisivel(page)).toBe(true);
     }

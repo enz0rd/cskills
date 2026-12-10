@@ -23,6 +23,7 @@ export type Cartao = {
   repositorio: string;
   skills: number;
   nota: Item["seguranca"]["nota"];
+  desatualizado: boolean; // F6.5: last read failed, data is from an earlier analysis
   portao: string | null; // gate code when a gate set the score to 0 (F4.5a)
 };
 
@@ -39,6 +40,7 @@ export const cartao = (i: Item): Cartao => ({
   repositorio: i.repositorio,
   skills: i.skills.length,
   nota: i.seguranca.nota,
+  desatualizado: !!i.seguranca.desatualizadoDesde,
   portao: portaoDe(i.seguranca)?.codigo ?? null,
 });
 
@@ -243,7 +245,15 @@ export function Grade({ cartoes, onAbrir }: { cartoes: Cartao[]; onAbrir?: (href
           <li key={c.id}>
             <article className="relative flex h-full flex-col rounded-lg border bg-card p-[18px] transition-[border-color,box-shadow] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:border-ring hover:shadow-[0_4px_16px_-8px_rgb(67_56_202/0.35)]">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <SeloNota nota={c.nota} />
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <SeloNota nota={c.nota} />
+                  {c.desatualizado && (
+                    <span title={t("nota.desatualizadoCurto")} className="inline-flex size-5 items-center justify-center rounded-full border border-dashed text-[11px] font-bold text-muted-foreground">
+                      <span aria-hidden>!</span>
+                      <span className="sr-only">{t("nota.desatualizadoCurto")}</span>
+                    </span>
+                  )}
+                </span>
                 <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t(`tipo.${c.tipo}`)}</span>
               </div>
               <h2 className="text-[17px] leading-snug font-bold wrap-anywhere">

@@ -1,5 +1,5 @@
 "use client";
-// The browser loads the whole index once (GET /api/catalog, prerendered, ~40 KB gzip)
+// The browser loads the whole index once (GET /api/catalog, prerendered, ~124 KB gzip)
 // to search and filter without the server (spec D4, F2.1). One request per page load.
 import type { CatalogIndex } from "@/lib/catalog";
 

@@ -7,6 +7,9 @@ export const routing = defineRouting({
   locales: ["pt", "en"],
   defaultLocale: "en",
   localePrefix: "always",
+  // B7: the HTML <link rel="alternate"> (lib/ui/alternativas.ts) is the only hreflang signal;
+  // the middleware's Link header used other codes, another x-default and the request host.
+  alternateLinks: false,
   localeCookie: { name: "NEXT_LOCALE", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" },
 });
 
