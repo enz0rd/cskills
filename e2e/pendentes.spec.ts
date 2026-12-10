@@ -67,10 +67,13 @@ test.describe("Interface", () => {
     await abrirLista(page, "/pt?notaMin=0");
     await page.waitForLoadState("networkidle");
     const pedidos: string[] = [];
-    // Next.js prefetches links (?_rsc=) that scroll into view when the list shrinks (footer:
-    // Sobre, Metodologia). That is navigation, not search; the search itself must not call the server.
+    // Next.js prefetches links to other pages (?_rsc=) that scroll into view when the list
+    // shrinks (seen 2026-12-10: /pt/sobre, /pt/metodologia in the footer). That is navigation,
+    // not search. Any request for the list page itself still fails the test.
+    const lista = new URL(page.url()).pathname;
     page.on("request", (r) => {
-      if (!new URL(r.url()).searchParams.has("_rsc")) pedidos.push(r.url());
+      const u = new URL(r.url());
+      if (!(u.searchParams.has("_rsc") && u.pathname !== lista)) pedidos.push(r.url());
     });
     await busca(page).focus();
     await page.evaluate(() => {

@@ -325,8 +325,9 @@ export function urlDoDownload(cmd: string): string | "variavel" | null {
   if (url) return url;
   for (const [i, t] of toks.entries()) {
     if (t.startsWith("-") || /^-(o|H|d|A|u|e)$|^--(output|header|data|user-agent|user|referer)$/.test(toks[i - 1] ?? "")) continue;
+    if (/^[$<]\(/.test(t)) continue; // `$(curl` / `<(curl`: the substitution itself, not a URL
     if (t.startsWith("$")) return "variavel";
-    if (/^[\w.-]+\.[a-z]{2,}(\/|:|$)/i.test(t)) return `http://${t}`;
+    if (/^([\w.-]+\.[a-z]{2,}|\d{1,3}(\.\d{1,3}){3}|localhost)(\/|:|$)/i.test(t)) return `http://${t}`;
   }
   return null;
 }

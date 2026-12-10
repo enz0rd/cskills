@@ -87,15 +87,17 @@ jobs:
           name: index
           path: saida
 
-      # One orphan commit with only index.json, force-pushed: the branch never grows.
+      # One orphan commit with index.json, force-pushed: the branch never grows. Vercel reads
+      # vercel.json from the commit it would build, so the data commit carries its own copy
+      # turning deploys off (F6.1a; the main branch's vercel.json does not apply here).
       - name: Publicar no ramo data
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd saida
-          git init -q
-          git checkout -q --orphan data
-          git add index.json
+          git init -q -b data
+          printf '{ "git": { "deploymentEnabled": false } }\n' > vercel.json
+          git add index.json vercel.json
           git -c user.name="cskills-indexer" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "index.json $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/data
