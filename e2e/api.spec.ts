@@ -85,7 +85,8 @@ test.describe("API /api/catalog", () => {
       if (s.nota < 5) expect(s.motivos.filter((m) => m.tipo !== "info").length, i.id).toBeGreaterThan(0);
       const portao = s.motivos.some((m) => m.tipo === "portao");
       const soma = s.motivos.reduce((t, m) => t + m.pontos, 0);
-      expect(s.nota, i.id).toBe(portao ? 0 : Math.max(0, 5 + soma));
+      // D11 v2.1 (decisão do humano 2026-12-10): 0 só por portão; sem portão o mínimo é 1.
+      expect(s.nota, i.id).toBe(portao ? 0 : Math.max(1, 5 + soma));
     }
   });
 });

@@ -33,7 +33,10 @@ function tarGz(arquivos: { nome: string; corpo: string; modo?: number }[]): Uint
   blocos.push(new Uint8Array(1024));
   const out = new Uint8Array(blocos.reduce((s, b) => s + b.length, 0));
   let p = 0;
-  for (const b of blocos) (out.set(b, p), (p += b.length));
+  for (const b of blocos) {
+    out.set(b, p);
+    p += b.length;
+  }
   return gzipSync(out);
 }
 

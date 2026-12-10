@@ -35,23 +35,40 @@ O indexador (`scripts/scan.ts`) é o único código que fala com o GitHub. O sit
 1. **Fontes**:
    - `src/lib/catalog/sources.json` (o catálogo oficial `anthropics/claude-plugins-official` e as fontes curadas), lido pelo raw do GitHub.
    - `tipo: "marketplace"` lê um `marketplace.json`.
-   - `tipo: "skills-repo"` lê as pastas com `SKILL.md` do pacote do repositório.
+   - `tipo: "skills-repo"` lê as pastas com `SKILL.md` do pacote do repositório:
+     - um `SKILL.md` dentro da pasta de outra skill faz parte dela (exemplos, modelos), não vira item;
+     - um `SKILL.md` na raiz faz do repositório inteiro uma skill, com o nome do repositório;
+     - skills dentro de uma pasta de plugin (`.claude-plugin/plugin.json` acima delas) só são puladas quando o mesmo repositório também é fonte `marketplace`: lá elas já aparecem como plugin.
    - Repositórios em `src/lib/catalog/blocklist.json` são ignorados.
 2. **Fonte 3 (descoberta)**: só com `GITHUB_TOKEN`. Faz uma busca de código por `.claude-plugin/marketplace.json` e aplica os critérios P-11. Sem token, ela fica desligada e não há nenhuma chamada a `api.github.com`. A descoberta de `SKILL.md` ainda não foi feita.
 3. **Commit**: `git ls-remote` (sem API). Os arquivos vêm do pacote `codeload.github.com/<repo>/tar.gz/<sha>`, lido em memória.
-4. **Nota**: `src/lib/seguranca/rubrica.ts`, rubrica v`RUBRICA_VERSAO`, por análise estática (D10). Nada do repositório é gravado em disco, executado, instalado ou importado.
+4. **Nota**: `src/lib/seguranca/rubrica.ts`, rubrica v`RUBRICA_VERSAO` (2 desde 2026-12-10), por análise estática (D10). Nada do repositório é gravado em disco, executado, instalado ou importado (teste: `src/lib/catalog/nao-executa.test.ts`, F7.9). Regras da v2 em `../spec.md` F7.
 5. **Reuso (D12)**: se o item, o `sha` e a versão da rubrica são os mesmos do índice anterior, a nota é reaproveitada sem baixar nada.
-6. **Limites**:
-   - 20 MB por repositório e 2.000 arquivos por item. Acima disso, o item fica "Não avaliado".
-   - Download falho ou tempo esgotado (`CSKILLS_SCAN_DEADLINE_MS`, padrão 15 min): o item mantém a nota anterior; se não houver, fica "Não avaliado".
+6. **Limites** (spec §6):
+   - 20 MB (decimais, pacote comprimido) e 2.000 arquivos por repositório. Acima disso, os itens daquele repositório ficam "Não avaliado" (`nao-avaliado-grande`). Até 2026-12-10 o código contava MiB e arquivos por item; agora segue a spec.
+   - Tempo esgotado (`CSKILLS_SCAN_DEADLINE_MS`, padrão 15 min): o item mantém a nota anterior; se não houver, fica "Não avaliado".
+7. **Repositório com falha (F6.5)**: download ou `git ls-remote` falhou, ou a fonte do item caiu e foi servida da cópia anterior. O item mantém a última nota com `seguranca.desatualizadoDesde` (início da sequência de falhas). Depois de 7 dias seguidos de falha, o item sai do índice. O estado fica em `falhasDesde` no `index.json`. O prazo do próprio indexador não conta como falha. Itens de uma fonte obrigatória que cai inteira não saem (F6.3).
 
-`getCatalog()` (`src/lib/catalog/index.ts`) lê o índice com `'use cache'` e `cacheLife` de 6 h. `GET /api/catalog` devolve o índice inteiro.
+`getCatalog()` (`src/lib/catalog/index.ts`) lê o índice com `'use cache'` e `cacheLife` de 6 h, nesta ordem:
+1. `CSKILLS_INDEX_URL` (variável de ambiente do site), se definida: a URL raw do `index.json` no ramo `data`, por exemplo `https://raw.githubusercontent.com/<dono>/<repo>/data/index.json`. Só vale se responder em até 10 s, for um índice válido e tiver a mesma versão da rubrica do código.
+2. O `src/lib/catalog/generated/index.json` gerado no build.
+3. A semente vazia.
 
-Quando o repositório público existir, o plano (D3) é o indexador publicar o `index.json` num ramo `data` e o site ler de lá. Até lá, o índice vai junto com o build.
+`GET /api/catalog` devolve o índice inteiro.
+
+### Agenda no GitHub Actions (F6.1)
+
+`.github/workflows/indexar.yml` roda a cada 6 h (minuto 17) e pode ser disparado à mão (`workflow_dispatch`):
+- Job `scan` (`contents: read`, sem credencial gravada no checkout): baixa o `index.json` anterior do ramo `data` (reuso D12, cópia anterior F6.3, relógio de 7 dias F6.5), roda `npm run scan`, confere que o índice não está vazio e o guarda como artefato.
+- Job `publicar` (`contents: write`): cria um commit órfão só com `index.json` e faz `push --force` para `data`. O ramo fica sempre com um commit. O GitHub não deixa limitar `contents: write` a um ramo; esse job só escreve em `refs/heads/data`.
+- Token opcional: segredo `CSKILLS_SCAN_TOKEN` (token só de leitura). Com ele, a fonte 3 e a saúde completa ligam (D13). Sem ele, nenhuma chamada a `api.github.com`. O `GITHUB_TOKEN` embutido não é usado no scan: não conferimos se a busca de código aceita esse token.
+- `vercel.json` desliga deploy automático do ramo `data` (F6.1a). Conferir no painel da Vercel quando o projeto for ligado ao repositório.
+
+Nada disso roda até o repositório existir no GitHub. Para ligar: criar o repositório, rodar o workflow uma vez à mão e definir `CSKILLS_INDEX_URL` na Vercel.
 
 ## Contrato do índice (`index.json`)
 
-`{ geradoEm, lidoEm, total, rubricaVersao, comToken, fontes[], itens[] }`
+`{ geradoEm, lidoEm, total, rubricaVersao, comToken, falhasDesde, fontes[], itens[] }`
 
 - `geradoEm`: quando o indexador rodou (`null` na semente).
 - `lidoEm`: a leitura mais antiga entre as fontes com dados.
@@ -72,9 +89,13 @@ Cada item (`Item`, em `src/lib/catalog/normalize.ts`) tem:
 | `homepage`, `skills` | site do item e skills do plugin |
 | `instalar[]` | todos os comandos, em ordem |
 | `comandoInstalacao` | o comando principal: `/plugin install …` ou o comando `git` da skill (P-10) |
-| `seguranca` | `{ nota: 0–5 ou null ("Não avaliado"), motivos[], analisadoEm, commit, rubricaVersao }` |
+| `seguranca` | `{ nota: 0–5 ou null ("Não avaliado"), motivos[], analisadoEm, commit, rubricaVersao, desatualizadoDesde? }` |
 
-Cada motivo é `{ codigo, tipo: portao|desconto|saude|info, pontos, arquivo?, linha? }`.
+Cada motivo é `{ codigo, tipo: portao|desconto|saude|info, pontos, arquivo?, linha?, trecho? }`. `trecho` é a linha do sinal: 1 linha, até 200 caracteres, segredos aparentes mascarados (`ghp_****`, `KEY=****`) e caracteres invisíveis escritos como `\u{200B}` (F7.4).
+
+`desatualizadoDesde` (ISO) aparece quando o repositório do item está falhando: a nota é a última boa (F6.5).
+
+O índice também guarda `falhasDesde` (estado do indexador para F6.5; o site não usa).
 
 ## Limites do GitHub
 

@@ -67,7 +67,11 @@ test.describe("Interface", () => {
     await abrirLista(page, "/pt?notaMin=0");
     await page.waitForLoadState("networkidle");
     const pedidos: string[] = [];
-    page.on("request", (r) => pedidos.push(r.url()));
+    // Next.js prefetches links (?_rsc=) that scroll into view when the list shrinks (footer:
+    // Sobre, Metodologia). That is navigation, not search; the search itself must not call the server.
+    page.on("request", (r) => {
+      if (!new URL(r.url()).searchParams.has("_rsc")) pedidos.push(r.url());
+    });
     await busca(page).focus();
     await page.evaluate(() => {
       const w = window as unknown as { tecla: number; mudou: number };

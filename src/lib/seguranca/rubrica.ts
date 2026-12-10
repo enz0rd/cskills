@@ -282,7 +282,8 @@ function json(a: Arquivo | undefined): Record<string, unknown> | null {
 // --- download-and-run: gate or discount (decision 2026-12-10) ---
 // Gate (nota 0) when the origin is unknown or unsafe; discount (-2) when it is the vendor's
 // own HTTPS domain or a widely used installer. Rule, in order:
-// 1. No literal URL (`curl $URL | sh`) → unknown → gate.
+// 1. URL in a variable (`curl $URL | sh`) → unknown → gate. No URL at all (`curl | sh`,
+//    `curl ... | bash` in a sentence) → a mention, not a command → nothing.
 // 2. Not https:// (http, or no scheme: curl then uses http) → gate.
 // 3. IP address, URL shortener, or user-content host (paste sites, tunnels, *.github.io,
 //    gists, buckets...) → gate.
@@ -300,9 +301,12 @@ const CONTEUDO_DE_USUARIO =
   /(^|\.)(gist\.github\.com|gist\.githubusercontent\.com|pastebin\.com|paste\.ee|hastebin\.com|transfer\.sh|ngrok\.io|ngrok-free\.app|ngrok\.app|trycloudflare\.com|github\.io|gitlab\.io|pages\.dev|workers\.dev|netlify\.app|vercel\.app|glitch\.me|repl\.co|replit\.dev|herokuapp\.com|storage\.googleapis\.com|blob\.core\.windows\.net|dropbox\.com|dropboxusercontent\.com|drive\.google\.com|discord\.com|discordapp\.com)$|(^|\.)s3([.-][\w-]+)*\.amazonaws\.com$/;
 const HOSTS_DE_CODIGO = new Set(["github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "codeload.github.com", "gitlab.com", "bitbucket.org"]);
 const DONOS_CONHECIDOS = new Set(["homebrew", "nvm-sh", "ohmyzsh"]);
+// Widely used installers and official vendor domains whose name does not match the vendor's
+// GitHub account (rule 6 misses them). Reviewed with each rubric version.
 export const DOMINIOS_CONHECIDOS = new Set([
   "astral.sh", "rustup.rs", "bun.sh", "deno.land", "docker.com", "brew.sh", "nodejs.org", "pnpm.io", "sdkman.io",
   "mise.run", "starship.rs", "ollama.com", "cursor.com", "claude.ai", "anthropic.com", "cli.github.com",
+  "nodesource.com", "getdbt.com", "pulumi.com", "awsstatic.com", "pstmn.io", "hf.co",
 ]);
 
 function registravel(host: string): string {
@@ -312,14 +316,16 @@ function registravel(host: string): string {
 }
 const norm = (s: unknown) => (typeof s === "string" ? s.toLowerCase().replace(/[^a-z0-9]/g, "") : "");
 
-// The URL a download command fetches: the first http(s) URL, else a bare host (curl defaults to http).
-export function urlDoDownload(args: string): string | null {
-  const toks = args.split(/\s+/).map((t) => t.replace(/^["'(]+|["'),;]+$/g, "")).filter(Boolean);
+// The URL a download command fetches: the first http(s) URL, else a bare host (curl defaults
+// to http). "variavel": the URL is a shell variable (unknown origin). null: no URL at all
+// (`curl | sh`, `curl ... | bash`): a mention of the pattern, not a command.
+export function urlDoDownload(cmd: string): string | "variavel" | null {
+  const toks = cmd.split(/\s+/).map((t) => t.replace(/^["'(]+|["'),;]+$/g, "")).filter(Boolean);
   const url = toks.find((t) => /^https?:\/\//i.test(t));
   if (url) return url;
   for (const [i, t] of toks.entries()) {
     if (t.startsWith("-") || /^-(o|H|d|A|u|e)$|^--(output|header|data|user-agent|user|referer)$/.test(toks[i - 1] ?? "")) continue;
-    if (t.startsWith("$")) return null;
+    if (t.startsWith("$")) return "variavel";
     if (/^[\w.-]+\.[a-z]{2,}(\/|:|$)/i.test(t)) return `http://${t}`;
   }
   return null;
@@ -374,7 +380,10 @@ function linhasDeCodigo(path: string, texto: string, linhas: string[], codigo: b
     const c = CERCA.exec(l);
     if (c && (!cerca || c[1][0] === cerca[0])) {
       if (cerca) cerca = null;
-      else (cerca = c[1]), blocos++;
+      else {
+        cerca = c[1];
+        blocos++;
+      }
       continue;
     }
     if (cerca) {
@@ -399,11 +408,18 @@ function emString(l: string, i: number): boolean {
   return q !== null;
 }
 
-// First match of any pattern that counts as code (not a data string in a non-shell language).
+// Shell lines that only print: a match inside their quoted text is help text, not a command.
+const IMPRIME = /^\s*(>&2\s+)?(echo|printf)\b/;
+
+// First match of any pattern that counts as code (not a data string in a non-shell language,
+// not the message of an echo/printf).
 function casar(res: RegExp[], l: Linha): RegExpExecArray | null {
   for (const r of res) {
     const m = r.exec(l.codigo);
-    if (m && !(l.strings && emString(l.codigo, m.index) && !CHAMA_PROCESSO.test(l.codigo))) return m;
+    if (!m) continue;
+    const dado = l.strings ? !CHAMA_PROCESSO.test(l.codigo) : IMPRIME.test(l.codigo);
+    if (dado && emString(l.codigo, m.index)) continue;
+    return m;
   }
   return null;
 }
@@ -533,7 +549,10 @@ export function avaliar(
       const { n } = l;
       const dl = casar(G_DOWNLOAD, l);
       if (dl) {
-        if (origemConhecida(urlDoDownload(dl[0]), ctx)) add("download-exec-conhecido", "desconto", -2, t.path, n, bruta(n));
+        const url = urlDoDownload(dl[0]);
+        if (url === null) {
+          // `curl | sh` with no URL: the pattern is named, nothing is fetched.
+        } else if (url !== "variavel" && origemConhecida(url, ctx)) add("download-exec-conhecido", "desconto", -2, t.path, n, bruta(n));
         else add("portao-download-exec", "portao", 0, t.path, n, bruta(n));
       }
       if (casar(G_OFUSCADO, l)) add("portao-ofuscado", "portao", 0, t.path, n, bruta(n));

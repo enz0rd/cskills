@@ -73,7 +73,8 @@ export function desatualizar<T extends Pick<Item, "id" | "repositorio" | "market
     const s = resultados[k];
     if (!desde) {
       if (s?.desatualizadoDesde) {
-        const { desatualizadoDesde: _, ...resto } = s;
+        const resto = { ...s };
+        delete resto.desatualizadoDesde;
         resultados[k] = resto;
       }
       itens.push(item);

@@ -61,6 +61,7 @@ test("download-exec from the vendor's HTTPS domain or a known installer: -2, no 
     ["curl -LsSf https://astral.sh/uv/install.sh | sh", { dono: "someone", homepage: null }],
     ['/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"', { homepage: null }],
     ["curl -fsSL https://raw.githubusercontent.com/acme/tool/main/i.sh | sh", { homepage: null }],
+    ["curl -LsSf https://hf.co/cli/install.sh | bash -s", { dono: "huggingface", homepage: null }],
   ];
   for (const [linha, ctx] of casos) {
     const r = run([f("SKILL.md", `---\nname: x\ndescription: y\n---\n\`\`\`bash\n${linha}\n\`\`\``)], ctx);
@@ -139,6 +140,11 @@ test("B3 false positives from QA do not fire gates", () => {
     [".github/scripts/check_release_tree.py", "# A bare command at the very start of a line (curl ... | sh, ..."],
     ["install.sh", "#!/bin/sh\n#   curl -fsSL https://raw.githubusercontent.com/Other/cli/main/install.sh | sh\necho ok"],
     ["install2.sh", "#!/bin/sh\n# Prefer: npx skills add pixeltable/pixeltable-skill (audited, no curl|bash)\necho ok"],
+    // Scan of 2026-12-10: the pattern named without a URL, and help text printed by echo/printf
+    ["skills/skill-creator/SKILL.md", "- NEVER include `Bash(curl:*)` in `allowed-tools`: it enables `curl | sh` remote code execution patterns"],
+    ["skills/clickstack/SKILL.md", "- The install uses `curl … | sh`, which many agent sandboxes flag"],
+    ["install.sh", '#!/bin/sh\necho "Usage: curl -fsSL ... | bash -s -- --platform claude-code"'],
+    ["install-codex.sh", '#!/bin/bash\nprintf "To uninstall: curl -fsSL https://raw.githubusercontent.com/%s/main/u.sh | bash\\n" "$REPO"'],
     // B3.4 init files: relative path, <PROMPT>, reads with 2>/dev/null
     [".claude/skills/bench/SKILL.md", "```bash\nunset CLAUDECODE; x '<PROMPT>' --settings .claude/settings.json; exec zsh\n```"],
     [".agents/setup", '#!/bin/bash\nif grep -Fqx "$marker" "$HOME/.bash_profile" 2>/dev/null; then echo; fi'],

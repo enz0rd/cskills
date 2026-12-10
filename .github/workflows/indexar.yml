@@ -1,0 +1,101 @@
+# F6.1: runs the indexer every 6 hours (and by hand) and publishes index.json to the orphan
+# `data` branch. The site reads it from the raw URL (CSKILLS_INDEX_URL), so no deploy is needed.
+#
+# Two jobs so the job that reads third-party repositories never holds a write token:
+# - scan: contents: read, no persisted credentials. Static analysis only (D10): nothing from
+#   the analyzed repositories is run, installed or imported.
+# - publicar: contents: write, only pushes the one file to `data`. GitHub cannot scope
+#   contents: write to a single branch; this job only touches refs/heads/data.
+#
+# Optional secret CSKILLS_SCAN_TOKEN: a read-only token (fine-grained PAT, public repositories,
+# no permissions). With it the indexer turns on source 3 (code search) and full repository
+# health (D13). Without it the scan makes zero calls to api.github.com. The built-in
+# GITHUB_TOKEN is not used for the scan: code search with it is not verified.
+name: indexar
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexar
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x" # the scripts run .ts directly: Node 22.18 or later
+          cache: npm
+
+      - run: npm ci
+
+      # The previous index gives D12 reuse, the last good copy of failing sources (F6.3) and
+      # the 7-day failure clock (F6.5). First run: no data branch yet, start from nothing.
+      - name: Índice anterior (ramo data)
+        run: |
+          mkdir -p src/lib/catalog/generated
+          if git fetch --depth 1 origin data 2>/dev/null && git show FETCH_HEAD:index.json > src/lib/catalog/generated/index.json; then
+            echo "índice anterior: $(node -e 'console.log(require("./src/lib/catalog/generated/index.json").geradoEm)')"
+          else
+            rm -f src/lib/catalog/generated/index.json
+            echo "sem índice anterior (primeira execução)"
+          fi
+
+      - name: Indexar
+        run: npm run scan
+        env:
+          GITHUB_TOKEN: ${{ secrets.CSKILLS_SCAN_TOKEN }}
+
+      # The scan never fails the build and keeps the old file on errors; publish only a real index.
+      - name: Conferir o índice
+        run: |
+          node -e '
+            const i = require("./src/lib/catalog/generated/index.json");
+            if (!i.geradoEm || !Array.isArray(i.itens) || i.itens.length === 0) { console.error("índice vazio ou da semente"); process.exit(1); }
+            console.log(`${i.itens.length} itens, gerado em ${i.geradoEm}`);
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: index
+          path: src/lib/catalog/generated/index.json
+          retention-days: 7
+
+  publicar:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: index
+          path: saida
+
+      # One orphan commit with only index.json, force-pushed: the branch never grows.
+      - name: Publicar no ramo data
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd saida
+          git init -q
+          git checkout -q --orphan data
+          git add index.json
+          git -c user.name="cskills-indexer" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "index.json $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/data

@@ -185,6 +185,12 @@ async function main() {
 
   // What to analyze for each item: repository, ref and folder.
   const prevSeg = new Map((prev?.itens ?? []).map((i) => [chave(i), i.seguranca] as const));
+  // Last good result to keep when a repository fails: only one scored by this rubric (an older
+  // one would show as "Não avaliado ainda" anyway; "download falhou" says more).
+  const ultimo = (k: string) => {
+    const s = prevSeg.get(k);
+    return s?.rubricaVersao === RUBRICA_VERSAO ? s : undefined;
+  };
   const resultados: Record<string, Seguranca> = {};
   // F6.5: whose repository or source failed now (falhou), or was not checked (adiado).
   const falhou = new Set<string>();
@@ -200,7 +206,7 @@ async function main() {
       const entrada = ((Array.isArray(raw?.plugins) ? raw.plugins : []) as Raw[]).find((p) => p?.name === item.nome);
       if (!entrada) {
         // Source served from its last good copy: keep its last scores, marked out of date.
-        resultados[chave(item)] = prevSeg.get(chave(item)) ?? naoAvaliado("nao-avaliado-download");
+        resultados[chave(item)] = ultimo(chave(item)) ?? naoAvaliado("nao-avaliado-download");
         falhou.add(chave(item));
         if (sources.find((s) => s.repo === mk && s.tipo === "marketplace")?.obrigatoria) protegidos.add(chave(item));
         continue;
@@ -219,7 +225,7 @@ async function main() {
   let reusados = 0;
   const falhar = (alvos: Alvo[], codigo: Codigo) =>
     alvos.forEach(({ item }) => {
-      resultados[chave(item)] = prevSeg.get(chave(item)) ?? naoAvaliado(codigo);
+      resultados[chave(item)] = ultimo(chave(item)) ?? naoAvaliado(codigo);
       // Our own deadline is not a repository failure: it neither starts nor resets the 7 days.
       (codigo === "nao-avaliado-tempo" ? adiado : falhou).add(chave(item));
     });
