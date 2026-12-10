@@ -60,6 +60,44 @@ export const ROTULOS = {
 } as const satisfies Record<string, readonly [string, string]>;
 export type Codigo = keyof typeof ROTULOS;
 
+// Step and weight of every code, for the Metodologia page (F7.6). avaliar() emits the same
+// values; tabela.test.ts runs it on fixtures and fails if the two ever disagree.
+// Order here is the order on the page. Health signals beyond SAUDE_MAX are listed with 0.
+export const SAUDE_MAX = 2;
+export const PESOS = {
+  "portao-download-exec": { tipo: "portao", pontos: 0 },
+  "portao-ofuscado": { tipo: "portao", pontos: 0 },
+  "portao-arquivo-inicializacao": { tipo: "portao", pontos: 0 },
+  "portao-envio-segredos": { tipo: "portao", pontos: 0 },
+  "portao-instrucao-oculta": { tipo: "portao", pontos: 0 },
+  scripts: { tipo: "desconto", pontos: -1 },
+  binario: { tipo: "desconto", pontos: -2 },
+  hooks: { tipo: "desconto", pontos: -1 },
+  mcp: { tipo: "desconto", pontos: -1 },
+  "mcp-nao-oficial": { tipo: "desconto", pontos: -1 },
+  "rede-host-nao-declarado": { tipo: "desconto", pontos: -1 },
+  "allowed-tools-amplo": { tipo: "desconto", pontos: -1 },
+  "env-sensivel": { tipo: "desconto", pontos: -1 },
+  "escrita-fora": { tipo: "desconto", pontos: -1 },
+  "instalacao-na-hora": { tipo: "desconto", pontos: -1 },
+  "sem-licenca": { tipo: "desconto", pontos: -1 },
+  "saude-repo-novo": { tipo: "saude", pontos: -1 },
+  "saude-sem-commit-12m": { tipo: "saude", pontos: -1 },
+  "saude-mantenedor-unico": { tipo: "saude", pontos: -1 },
+  "saude-pouca-adocao": { tipo: "saude", pontos: -1 },
+  "saude-nao-verificada": { tipo: "info", pontos: 0 },
+  "arquivo-grande-ignorado": { tipo: "info", pontos: 0 },
+  "nao-avaliado-sem-arquivos": { tipo: "info", pontos: 0 },
+  "nao-avaliado-fonte": { tipo: "info", pontos: 0 },
+  "nao-avaliado-download": { tipo: "info", pontos: 0 },
+  "nao-avaliado-tempo": { tipo: "info", pontos: 0 },
+  "nao-avaliado-grande": { tipo: "info", pontos: 0 },
+  "nao-avaliado-commit-mudou": { tipo: "info", pontos: 0 },
+  "nao-avaliado-sem-analise": { tipo: "info", pontos: 0 },
+} as const satisfies Record<Codigo, { tipo: Motivo["tipo"]; pontos: number }>;
+// Health signals that need the GitHub API; without a token they are "não verificados" (D13).
+export const SAUDE_SO_COM_TOKEN: Codigo[] = ["saude-repo-novo", "saude-mantenedor-unico", "saude-pouca-adocao"];
+
 export type Arquivo = { path: string; data: Uint8Array; modo: number }; // path relative to the folder
 export type Contexto = {
   dono: string; // GitHub owner of the repository
