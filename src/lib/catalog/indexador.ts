@@ -115,3 +115,18 @@ export async function descobrirMarketplaces(a: {
   }
   return out;
 }
+
+// A marketplace entry may point at a shared folder (often the repository root, `source: "./"`)
+// and list its own components (`skills`, `commands`, `agents`). Then only those paths count,
+// plus what the plugin loads from its root anyway (.claude-plugin/, hooks/, .mcp.json) and the
+// README/LICENSE. Otherwise a plugin would inherit every signal of its sibling plugins.
+export function arquivosDoPlugin(arquivos: Arquivo[], entrada: Record<string, unknown>): Arquivo[] {
+  const lista = (v: unknown) => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  if (!["skills", "commands", "agents"].some((k) => lista(entrada[k]).length)) return arquivos;
+  const caminhos = ["skills", "commands", "agents", "hooks", "mcpServers"]
+    .flatMap((k) => lista(entrada[k]))
+    .map((p) => p.replace(/^\.\//, "").replace(/\/$/, ""))
+    .filter((p) => p && p !== "." && !p.split("/").includes(".."));
+  const raiz = /^(\.claude-plugin\/|hooks\/|\.mcp\.json$|(README|LICEN[CS]E|COPYING)[^/]*$)/i;
+  return arquivos.filter((a) => raiz.test(a.path) || caminhos.some((p) => a.path === p || a.path.startsWith(`${p}/`)));
+}

@@ -17,7 +17,7 @@ import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { aplicar, chave, naoAvaliado } from "../src/lib/seguranca/aplicar.ts";
-import { anteriores, descobrirMarketplaces, reaproveitavel, SHA, shaDoLsRemote, skillsDoRepo } from "../src/lib/catalog/indexador.ts";
+import { anteriores, arquivosDoPlugin, descobrirMarketplaces, reaproveitavel, SHA, shaDoLsRemote, skillsDoRepo } from "../src/lib/catalog/indexador.ts";
 import { loadIndex, type CatalogIndex, type Leitura, type Source } from "../src/lib/catalog/load.ts";
 import { alvoDoPlugin, fonteTierDe, type Item } from "../src/lib/catalog/normalize.ts";
 import { avaliar, MAX_TEXTO, RUBRICA_VERSAO, type Codigo, type Saude, type Seguranca } from "../src/lib/seguranca/rubrica.ts";
@@ -235,7 +235,7 @@ async function main() {
     const saude = await saudeDe(repo);
     const licencaNoRepo = tb.arquivos.some((a) => LICENCA.test(a.path));
     for (const { item, raiz, entrada } of novos) {
-      const arquivos = doRaiz(tb, raiz);
+      const arquivos = arquivosDoPlugin(doRaiz(tb, raiz), entrada);
       resultados[chave(item)] =
         arquivos.length > MAX_ARQUIVOS
           ? naoAvaliado("nao-avaliado-grande", { commit: sha, analisadoEm: agora })
