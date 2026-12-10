@@ -59,6 +59,10 @@ test.describe("Interface", () => {
     await expect(contagem(page)).toHaveText(textoContagem(n));
   });
 
+  // Timing under parallel workers is noisy (QA 2026-12-10: 1 failure in a full run, 3/3 alone).
+  // Two retries keep the 100 ms bar; a real slowdown fails all three.
+  test.describe(() => {
+  test.describe.configure({ retries: 2 });
   test("F2-01 F2.1 busca filtra em até 100 ms sem ir ao servidor", async ({ page }) => {
     await abrirLista(page, "/pt?notaMin=0");
     await page.waitForLoadState("networkidle");
@@ -78,6 +82,7 @@ test.describe("Interface", () => {
     });
     expect(ms).toBeLessThanOrEqual(100);
     expect(pedidos).toEqual([]);
+  });
   });
 
   test("F2-02 F2.2 busca considera autor, skills, categoria (pt e en); nome pesa mais", async ({ page, request }) => {
