@@ -174,14 +174,16 @@ export function normalize(raw: unknown, repo: string, lidoEm: string, fonteTier:
 const SEGURO = /^(?!\.\.?$)[A-Za-z0-9._-]+$/;
 
 // Spec P-10: fetch the repository at the analyzed commit and copy only the skill folder.
+// caminho "" (SKILL.md at the repository root): the whole checkout, without its .git folder.
 export function comandoSkill(repo: string, sha: string, caminho: string, nome: string): string {
   return [
     `d=$(mktemp -d)`,
     `git -C "$d" init -q`,
     `git -C "$d" fetch -q --depth 1 https://github.com/${repo}.git ${sha}`,
     `git -C "$d" checkout -q FETCH_HEAD`,
+    ...(caminho ? [] : [`rm -rf "$d/.git"`]),
     `mkdir -p ~/.claude/skills`,
-    `cp -R "$d/${caminho}" ~/.claude/skills/${nome}`,
+    `cp -R "$d${caminho ? `/${caminho}` : ""}" ~/.claude/skills/${nome}`,
     `rm -rf "$d"`,
   ].join(" && ");
 }
@@ -190,7 +192,7 @@ export function comandoSkill(repo: string, sha: string, caminho: string, nome: s
 export function itemSkill(a: {
   repo: string;
   sha: string;
-  caminho: string; // folder of the SKILL.md, relative to the repository root
+  caminho: string; // folder of the SKILL.md, relative to the repository root ("" = the root)
   skillMd: string;
   fonteTier: FonteTier;
 }): Item | string {
@@ -203,9 +205,10 @@ export function itemSkill(a: {
   const titulo = campo("name");
   const descricao = campo("description");
   if (!titulo || !descricao) return "SKILL.md sem name ou description";
-  const partes = a.caminho.split("/");
-  const nome = partes.at(-1) ?? "";
-  if (!a.caminho || !partes.every((p) => SEGURO.test(p)) || !/^[0-9a-f]{40}$/.test(a.sha) || !/^[\w.-]+\/[\w.-]+$/.test(a.repo))
+  // Root SKILL.md: the repository is the skill and its name is the repository's.
+  const partes = a.caminho ? a.caminho.split("/") : [];
+  const nome = partes.at(-1) ?? a.repo.split("/")[1] ?? "";
+  if (!SEGURO.test(nome) || !partes.every((p) => SEGURO.test(p)) || !/^[0-9a-f]{40}$/.test(a.sha) || !/^[\w.-]+\/[\w.-]+$/.test(a.repo))
     return `caminho ou nome inseguro para o comando de instalação: ${a.caminho}`;
   const cmd = comandoSkill(a.repo, a.sha, a.caminho, nome);
   return {
@@ -217,7 +220,7 @@ export function itemSkill(a: {
     autor: a.repo.split("/")[0],
     categoria: null,
     marketplace: null,
-    origem: { tipo: "skill", url: `https://github.com/${a.repo}/tree/${a.sha}/${a.caminho}`, sha: a.sha },
+    origem: { tipo: "skill", url: `https://github.com/${a.repo}/tree/${a.sha}${a.caminho ? `/${a.caminho}` : ""}`, sha: a.sha },
     homepage: null,
     skills: [],
     instalar: [cmd],

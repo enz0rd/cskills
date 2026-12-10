@@ -12,12 +12,14 @@
 // Env: CSKILLS_SCAN=0 skips the network (keeps the last index, or copies the seed);
 // GITHUB_TOKEN (optional) turns on source 3 and full repository health;
 // CSKILLS_SCAN_DEADLINE_MS caps the analysis (default 15 min).
+// F6.5: a repository failing keeps its items' last result marked `desatualizadoDesde`; after
+// 7 days of failure the item leaves the index (state in index.json `falhasDesde`).
 import { execFile } from "node:child_process";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { aplicar, chave, naoAvaliado } from "../src/lib/seguranca/aplicar.ts";
-import { anteriores, arquivosDoPlugin, descobrirMarketplaces, reaproveitavel, SHA, shaDoLsRemote, skillsDoRepo } from "../src/lib/catalog/indexador.ts";
+import { anteriores, arquivosDoPlugin, desatualizar, descobrirMarketplaces, reaproveitavel, SHA, shaDoLsRemote, skillsDoRepo } from "../src/lib/catalog/indexador.ts";
 import { loadIndex, type CatalogIndex, type Leitura, type Source } from "../src/lib/catalog/load.ts";
 import { alvoDoPlugin, fonteTierDe, type Item } from "../src/lib/catalog/normalize.ts";
 import { avaliar, MAX_TEXTO, RUBRICA_VERSAO, type Codigo, type Saude, type Seguranca } from "../src/lib/seguranca/rubrica.ts";
@@ -26,9 +28,9 @@ import { lerTarball, type Tarball } from "../src/lib/seguranca/tar.ts";
 const ROOT = path.resolve(import.meta.dirname, "..");
 const SAIDA = path.join(ROOT, "src/lib/catalog/generated/index.json");
 const SEED = path.join(ROOT, "src/lib/catalog/index.seed.json");
-const MAX_GZ = 20 * 1024 * 1024; // spec §6: up to 20 MB per repository
+const MAX_GZ = 20_000_000; // spec §6: up to 20 MB (decimal) per repository, compressed tarball
 const MAX_TAR = 200 * 1024 * 1024; // gzip bomb guard
-const MAX_ARQUIVOS = 2_000; // spec §6: up to 2,000 files per item
+const MAX_ARQUIVOS = 2_000; // spec §6: up to 2,000 files per repository
 const PARALELO = 6;
 const PRAZO = Number(process.env.CSKILLS_SCAN_DEADLINE_MS ?? 15 * 60_000);
 const TOKEN = process.env.GITHUB_TOKEN || null;
@@ -164,7 +166,9 @@ async function main() {
   const lerSkills = async (src: Source, lidoEm: string) => {
     const sha = await resolverSha(src.repo, src.ref);
     if (!sha) throw new Error(`ref ${src.ref} não encontrado`);
-    const c = skillsDoRepo((await baixar(src.repo, sha)).arquivos, src, sha, lidoEm, src.fonteTier ?? fonteTierDe(src.repo));
+    // Skills in plugin folders are left to the marketplace source when the repository is also one.
+    const tambemMarketplace = sources.some((s) => s.tipo === "marketplace" && s.repo === src.repo);
+    const c = skillsDoRepo((await baixar(src.repo, sha)).arquivos, src, sha, lidoEm, src.fonteTier ?? fonteTierDe(src.repo), tambemMarketplace);
     for (const d of c.descartados) console.warn(`[scan] ${src.repo} skill descartada: ${d.motivo}`);
     return c;
   };
@@ -182,6 +186,10 @@ async function main() {
   // What to analyze for each item: repository, ref and folder.
   const prevSeg = new Map((prev?.itens ?? []).map((i) => [chave(i), i.seguranca] as const));
   const resultados: Record<string, Seguranca> = {};
+  // F6.5: whose repository or source failed now (falhou), or was not checked (adiado).
+  const falhou = new Set<string>();
+  const adiado = new Set<string>();
+  const protegidos = new Set<string>();
   const grupos = new Map<string, Alvo[]>();
   for (const item of base.itens) {
     let alvo: Alvo;
@@ -191,8 +199,10 @@ async function main() {
       const raw = raws.get(mk);
       const entrada = ((Array.isArray(raw?.plugins) ? raw.plugins : []) as Raw[]).find((p) => p?.name === item.nome);
       if (!entrada) {
-        // Source served from its last good copy: keep its last scores.
+        // Source served from its last good copy: keep its last scores, marked out of date.
         resultados[chave(item)] = prevSeg.get(chave(item)) ?? naoAvaliado("nao-avaliado-download");
+        falhou.add(chave(item));
+        if (sources.find((s) => s.repo === mk && s.tipo === "marketplace")?.obrigatoria) protegidos.add(chave(item));
         continue;
       }
       const a = alvoDoPlugin(entrada.source, mk, sources.find((s) => s.repo === mk)?.ref ?? "HEAD");
@@ -208,7 +218,11 @@ async function main() {
 
   let reusados = 0;
   const falhar = (alvos: Alvo[], codigo: Codigo) =>
-    alvos.forEach(({ item }) => (resultados[chave(item)] = prevSeg.get(chave(item)) ?? naoAvaliado(codigo)));
+    alvos.forEach(({ item }) => {
+      resultados[chave(item)] = prevSeg.get(chave(item)) ?? naoAvaliado(codigo);
+      // Our own deadline is not a repository failure: it neither starts nor resets the 7 days.
+      (codigo === "nao-avaliado-tempo" ? adiado : falhou).add(chave(item));
+    });
 
   async function processar(alvos: Alvo[]) {
     const { repo, ref } = alvos[0];
@@ -232,14 +246,15 @@ async function main() {
     } finally {
       tarballs.delete(`${repo}@${sha}`);
     }
+    // Spec §6: the limit is per repository, on the files in the tarball.
+    if (tb.arquivos.length > MAX_ARQUIVOS)
+      return novos.forEach(({ item }) => (resultados[chave(item)] = naoAvaliado("nao-avaliado-grande", { commit: sha, analisadoEm: agora })));
     const saude = await saudeDe(repo);
     const licencaNoRepo = tb.arquivos.some((a) => LICENCA.test(a.path));
     for (const { item, raiz, entrada } of novos) {
       const arquivos = arquivosDoPlugin(doRaiz(tb, raiz), entrada);
-      resultados[chave(item)] =
-        arquivos.length > MAX_ARQUIVOS
-          ? naoAvaliado("nao-avaliado-grande", { commit: sha, analisadoEm: agora })
-          : avaliar(arquivos, { dono: repo.split("/")[0], homepage: item.homepage, entrada, licencaNoRepo, ultimoCommit: tb.commitEm }, saude, agora, sha);
+      const ctx = { dono: repo.split("/")[0], nome: item.nome, homepage: item.homepage, entrada, licencaNoRepo, ultimoCommit: tb.commitEm };
+      resultados[chave(item)] = avaliar(arquivos, ctx, saude, agora, sha);
     }
   }
 
@@ -258,11 +273,19 @@ async function main() {
   );
   tarballs.clear();
 
+  // F6.5: mark items whose repository failed; drop them after 7 days of failure.
+  const d = desatualizar({ itens: base.itens, resultados, falhou, adiado, protegidos, anteriores: prev?.falhasDesde ?? {}, agora });
+  for (const item of d.removidos) {
+    console.warn(`[scan] ${item.id} saiu do índice: falha desde ${d.falhasDesde[chave(item)]}`);
+    const f = base.fontes.find((x) => (item.marketplace ? x.tipo === "marketplace" && x.repo === item.marketplace.repo : x.tipo === "skills-repo" && x.repo === item.repositorio));
+    if (f) f.total--;
+  }
   const idx: CatalogIndex = {
-    ...aplicar(base, { rubricaVersao: RUBRICA_VERSAO, itens: resultados }),
+    ...aplicar({ ...base, itens: d.itens, total: d.itens.length }, { rubricaVersao: RUBRICA_VERSAO, itens: d.resultados }),
     geradoEm: agora,
     rubricaVersao: RUBRICA_VERSAO,
     comToken: !!TOKEN,
+    falhasDesde: d.falhasDesde,
   };
   await gravar(idx);
 

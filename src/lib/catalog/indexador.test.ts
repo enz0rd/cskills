@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { anteriores, arquivosDoPlugin, descobrirMarketplaces, reaproveitavel, shaDoLsRemote, skillsDoRepo } from "./indexador.ts";
+import { anteriores, arquivosDoPlugin, desatualizar, descobrirMarketplaces, reaproveitavel, shaDoLsRemote, skillsDoRepo } from "./indexador.ts";
 import { loadIndex, type CatalogIndex, type Source } from "./load.ts";
 import { normalize } from "./normalize.ts";
 import { chave, naoAvaliado } from "../seguranca/aplicar.ts";
@@ -68,8 +68,9 @@ test("skills repository: one item per SKILL.md folder, with the P-10 install com
     "t",
     "curada",
   );
-  assert.deepEqual(c.itens.map((i) => i.id), ["pdf@acme/skills"]);
-  const [pdf] = c.itens;
+  // The skill inside a plugin folder is listed: no marketplace source reads this repository.
+  assert.deepEqual(c.itens.map((i) => i.id), ["dentro@acme/skills", "pdf@acme/skills"]);
+  const pdf = c.itens[1];
   assert.equal(pdf.tipo, "skill");
   assert.equal(pdf.titulo, "PDF tools");
   assert.equal(pdf.marketplace, null);
@@ -83,6 +84,25 @@ test("skills repository: one item per SKILL.md folder, with the P-10 install com
   assert.deepEqual(pdf.instalar, [pdf.comandoInstalacao]);
   assert.equal(c.descartados.length, 3); // no front matter, no description, unsafe path
   assert.ok(c.descartados.some((d) => /inseguro/.test(d.motivo)));
+});
+
+test("skills repository layouts: root SKILL.md is one skill, nested SKILL.md belongs to the outer skill, plugin skills skipped when a marketplace lists them", () => {
+  const src: Source = { tipo: "skills-repo", repo: "acme/one-skill", ref: "main" };
+  const raiz = skillsDoRepo([f("SKILL.md", skillMd("One")), f("examples/x/SKILL.md", skillMd("ex")), f("scripts/a.sh", "echo")], src, A, "t", "curada");
+  assert.deepEqual(raiz.itens.map((i) => [i.id, i.caminho]), [["one-skill@acme/one-skill", ""]]);
+  assert.equal(raiz.itens[0].origem.url, `https://github.com/acme/one-skill/tree/${A}`);
+  assert.match(raiz.itens[0].comandoInstalacao, /checkout -q FETCH_HEAD && rm -rf "\$d\/\.git" && mkdir -p ~\/\.claude\/skills && cp -R "\$d" ~\/\.claude\/skills\/one-skill && rm -rf "\$d"$/);
+
+  const arquivos = [
+    f(".claude-plugin/plugin.json", "{}"),
+    f(".claude-plugin/marketplace.json", "{}"),
+    f("skills/a/SKILL.md", skillMd("a")),
+    f("skills/a/templates/b/SKILL.md", skillMd("b")),
+    f("skills/c/SKILL.md", skillMd("c")),
+  ];
+  const s2: Source = { tipo: "skills-repo", repo: "acme/kit", ref: "main" };
+  assert.deepEqual(skillsDoRepo(arquivos, s2, A, "t", "curada").itens.map((i) => i.nome), ["a", "c"]);
+  assert.deepEqual(skillsDoRepo(arquivos, s2, A, "t", "curada", true).itens, []);
 });
 
 test("D13: without a token, discovery makes zero calls (no api.github.com)", async () => {
@@ -144,4 +164,38 @@ test("plugin listing its skills on a shared root is scored on those skills only,
   assert.equal(arquivosDoPlugin(repo, { name: "p", source: "./" }).length, repo.length);
   // ".." or "." never widen the selection.
   assert.deepEqual(arquivosDoPlugin(repo, { skills: ["../x", "."] }).map((a) => a.path), ["README.md", "LICENSE", ".claude-plugin/marketplace.json"]);
+});
+
+test("F6.5: a failing repository keeps the last result marked desatualizado; after 7 days the item leaves", () => {
+  const [a, b, c] = normalize(JSON.parse(fixture), OFICIAL.repo, "t").itens;
+  const s: Seguranca = { nota: 4, motivos: [], analisadoEm: "t", commit: A, rubricaVersao: RUBRICA_VERSAO };
+  const base = { itens: [a, b, c], adiado: new Set<string>(), protegidos: new Set<string>() };
+  const res = () => ({ [chave(a)]: s, [chave(b)]: s, [chave(c)]: s });
+
+  // Day 0: a fails for the first time; b and c are fine.
+  const d0 = desatualizar({ ...base, resultados: res(), falhou: new Set([chave(a)]), anteriores: {}, agora: "2026-12-01T00:00:00.000Z" });
+  assert.equal(d0.itens.length, 3);
+  assert.equal(d0.resultados[chave(a)].desatualizadoDesde, "2026-12-01T00:00:00.000Z");
+  assert.equal(d0.resultados[chave(a)].nota, 4); // last result kept, not "Não avaliado"
+  assert.equal(d0.resultados[chave(b)].desatualizadoDesde, undefined);
+
+  // Day 6: still failing, still listed, same start. c hit the deadline: no clock.
+  const d6 = desatualizar({ ...base, adiado: new Set([chave(c)]), resultados: res(), falhou: new Set([chave(a)]), anteriores: d0.falhasDesde, agora: "2026-12-07T00:00:00.000Z" });
+  assert.deepEqual(d6.removidos, []);
+  assert.equal(d6.resultados[chave(a)].desatualizadoDesde, "2026-12-01T00:00:00.000Z");
+  assert.equal(d6.falhasDesde[chave(c)], undefined);
+
+  // Day 7: dropped. Its streak is kept, so a comeback still failing is dropped again at once.
+  const d7 = desatualizar({ ...base, resultados: res(), falhou: new Set([chave(a)]), anteriores: d6.falhasDesde, agora: "2026-12-08T00:00:00.000Z" });
+  assert.deepEqual(d7.removidos.map((i) => i.id), [a.id]);
+  assert.deepEqual(d7.itens.map((i) => i.id), [b.id, c.id]);
+  const volta = desatualizar({ ...base, resultados: res(), falhou: new Set([chave(a)]), anteriores: { [chave(a)]: d7.falhasDesde[chave(a)] }, agora: "2026-12-09T00:00:00.000Z" });
+  assert.deepEqual(volta.removidos.map((i) => i.id), [a.id]);
+
+  // A required source failing as a whole is never dropped; recovery clears the mark.
+  const prot = desatualizar({ ...base, protegidos: new Set([chave(a)]), resultados: res(), falhou: new Set([chave(a)]), anteriores: d6.falhasDesde, agora: "2026-12-30T00:00:00.000Z" });
+  assert.equal(prot.itens.length, 3);
+  const ok = desatualizar({ ...base, resultados: { ...res(), [chave(a)]: { ...s, desatualizadoDesde: "x" } }, falhou: new Set(), anteriores: d6.falhasDesde, agora: "2026-12-08T00:00:00.000Z" });
+  assert.equal(ok.resultados[chave(a)].desatualizadoDesde, undefined);
+  assert.equal(ok.falhasDesde[chave(a)], undefined);
 });

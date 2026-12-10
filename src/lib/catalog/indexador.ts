@@ -40,26 +40,103 @@ export function reaproveitavel(prev: Map<string, Seguranca>, item: Pick<Item, "i
   return s.motivos.some((m) => TRANSITORIOS.has(m.codigo)) ? null : s;
 }
 
+// F6.5: per-item staleness after a run. Falhas: chave(item) → start of the current failure
+// streak (ISO), kept in index.json (`falhasDesde`) across runs.
+// - falhou: the item's repository (or its source) failed now; its result is the last good one
+//   and gets `desatualizadoDesde`. After DIAS_DESATUALIZADO days of failure the item leaves.
+// - adiado: not checked now (the analysis deadline ran out): the streak neither starts nor ends.
+// - protegidos: never dropped (items of a required source that fails as a whole: F6.3 keeps them).
+// Anything else succeeded: streak and mark are cleared. Streaks of items already dropped are
+// kept for 30 more days, so an item coming back with its repository still failing is dropped
+// again at once instead of starting a new 7-day clock.
+export const DIAS_DESATUALIZADO = 7;
+export type Falhas = Record<string, string>;
+const DIA = 86_400_000;
+
+export function desatualizar<T extends Pick<Item, "id" | "repositorio" | "marketplace">>(a: {
+  itens: T[];
+  resultados: Record<string, Seguranca>;
+  falhou: Set<string>;
+  adiado: Set<string>;
+  protegidos: Set<string>;
+  anteriores: Falhas;
+  agora: string;
+}): { itens: T[]; resultados: Record<string, Seguranca>; falhasDesde: Falhas; removidos: T[] } {
+  const resultados = { ...a.resultados };
+  const falhasDesde: Falhas = {};
+  const itens: T[] = [];
+  const removidos: T[] = [];
+  const idade = (iso: string) => Date.parse(a.agora) - Date.parse(iso);
+  for (const item of a.itens) {
+    const k = chave(item);
+    const desde = a.falhou.has(k) ? (a.anteriores[k] ?? a.agora) : a.adiado.has(k) ? a.anteriores[k] : undefined;
+    const s = resultados[k];
+    if (!desde) {
+      if (s?.desatualizadoDesde) {
+        const { desatualizadoDesde: _, ...resto } = s;
+        resultados[k] = resto;
+      }
+      itens.push(item);
+      continue;
+    }
+    falhasDesde[k] = desde;
+    if (a.falhou.has(k) && !a.protegidos.has(k) && idade(desde) >= DIAS_DESATUALIZADO * DIA) {
+      removidos.push(item);
+      continue;
+    }
+    if (s) resultados[k] = { ...s, desatualizadoDesde: desde };
+    itens.push(item);
+  }
+  const presentes = new Set(a.itens.map(chave));
+  for (const [k, desde] of Object.entries(a.anteriores))
+    if (!presentes.has(k) && idade(desde) < (DIAS_DESATUALIZADO + 30) * DIA) falhasDesde[k] = desde;
+  return { itens, resultados, falhasDesde, removidos };
+}
+
 // Skills repository (spec D1, source 2): every folder with a SKILL.md, under src.path when set.
-// Skills inside a plugin (a folder with .claude-plugin/plugin.json above them) stay with the plugin.
-export function skillsDoRepo(arquivos: Arquivo[], src: Source, sha: string, lidoEm: string, fonteTier: FonteTier): Catalog {
+// - Outermost wins: a SKILL.md inside another skill's folder belongs to that skill (examples,
+//   templates), it is not an item of its own. A SKILL.md at the repository root makes the
+//   whole repository one skill, named after the repository.
+// - Skills inside a plugin folder (a .claude-plugin/plugin.json above them, the root included)
+//   are skipped only when the same repository is also read as a marketplace source: there they
+//   are listed as plugins already. Otherwise they are listed as skills.
+export function skillsDoRepo(
+  arquivos: Arquivo[],
+  src: Source,
+  sha: string,
+  lidoEm: string,
+  fonteTier: FonteTier,
+  pluginsNoMarketplace = false,
+): Catalog {
   const base = (src.path ?? "").replace(/^\.?\/|\/$/g, "");
-  const plugins = arquivos.flatMap((a) => (a.path.endsWith("/.claude-plugin/plugin.json") ? [a.path.slice(0, -"/.claude-plugin/plugin.json".length)] : []));
+  const dentro = (caminho: string, pasta: string) => pasta === "" || caminho === pasta || caminho.startsWith(`${pasta}/`);
+  const PJ = ".claude-plugin/plugin.json";
+  const plugins = arquivos.flatMap((a) => (a.path === PJ ? [""] : a.path.endsWith(`/${PJ}`) ? [a.path.slice(0, -PJ.length - 1)] : []));
+  const candidatas = arquivos.flatMap((a, indice) => {
+    if (!/(^|\/)SKILL\.md$/.test(a.path)) return [];
+    const caminho = a.path.includes("/") ? a.path.slice(0, -"/SKILL.md".length) : "";
+    if (base && !dentro(caminho, base)) return [];
+    if (pluginsNoMarketplace && plugins.some((p) => dentro(caminho, p))) return [];
+    return [{ a, indice, caminho }];
+  });
   const descartados: Catalog["descartados"] = [];
   const vistos = new Set<string>();
   const itens: Item[] = [];
   const dec = new TextDecoder();
-  arquivos.forEach((a, indice) => {
-    if (!/(^|\/)SKILL\.md$/.test(a.path)) return;
-    const caminho = a.path.slice(0, -"/SKILL.md".length);
-    if (!a.path.includes("/") || (base && !caminho.startsWith(`${base}/`) && caminho !== base)) return;
-    if (plugins.some((p) => caminho.startsWith(`${p}/`))) return;
+  for (const { a, indice, caminho } of candidatas) {
+    if (candidatas.some((o) => o.caminho !== caminho && dentro(caminho, o.caminho))) continue; // inside another skill
     const it = itemSkill({ repo: src.repo, sha, caminho, skillMd: dec.decode(a.data), fonteTier });
-    if (typeof it === "string") return void descartados.push({ indice, motivo: it });
-    if (vistos.has(it.id)) return void descartados.push({ indice, motivo: `nome repetido: ${it.nome}` });
+    if (typeof it === "string") {
+      descartados.push({ indice, motivo: it });
+      continue;
+    }
+    if (vistos.has(it.id)) {
+      descartados.push({ indice, motivo: `nome repetido: ${it.nome}` });
+      continue;
+    }
     vistos.add(it.id);
     itens.push(it);
-  });
+  }
   itens.sort(porTitulo);
   return { marketplace: null, lidoEm, total: itens.length, descartados, itens };
 }

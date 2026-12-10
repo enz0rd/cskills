@@ -38,6 +38,7 @@ export type CatalogIndex = Leitura & {
   geradoEm: string | null; // when the indexer ran (null: seed, never ran)
   rubricaVersao: number; // rubric used for every item's score
   comToken: boolean; // GitHub token present: source 3 and full repository health on (D13)
+  falhasDesde?: Record<string, string>; // F6.5: chave(item) → start of its failure streak (indexer state)
 };
 
 export const key = (s: Source) => `${s.tipo}:${s.repo}:${s.path ?? ""}`;

@@ -12,5 +12,65 @@
     "ref": "main",
     "path": ".claude-plugin/marketplace.json",
     "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "coreyhaines31/marketingskills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "expo/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "jeffallan/claude-skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "obsidianmd/obsidian-skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "trailofbits/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "wshobson/agents",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "zarazhangrui/frontend-slides",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "tjboudreaux/cc-thinking-skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "lackeyjb/playwright-skill",
+    "ref": "main",
+    "obrigatoria": false
   }
 ]
