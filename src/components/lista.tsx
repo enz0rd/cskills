@@ -1,31 +1,45 @@
-// Presentational pieces of the list, with no hooks: the server fallback (first paint,
+// Presentational pieces of the list, with no state: the server fallback (first paint,
 // before JS) and the interactive client list both render them.
 import Link from "next/link";
-import type { Item } from "@/lib/catalog";
+import { useLocale, useTranslations } from "next-intl";
+import { Check } from "lucide-react";
+import type { FonteTier, Item, TipoItem } from "@/lib/catalog";
+import { L } from "@/i18n/routing";
 import { rotulo, type Categoria } from "@/lib/ui/categorias";
-import { hrefPlugin } from "@/lib/ui/plugin";
+import type { Filtro, Ordem } from "@/lib/ui/filtros";
+import { faixa, portaoDe, textoMotivo } from "@/lib/ui/nota";
+import { hrefItem } from "@/lib/ui/plugin";
 import { cn } from "@/lib/utils";
+import { Escudo, SeloNota } from "./nota";
 
 export type Cartao = {
   id: string;
-  href: string;
+  href: string; // without the language prefix
+  tipo: TipoItem;
   titulo: string;
   descricao: string;
   categoria: string | null;
-  marketplace: string;
+  fonteTier: FonteTier;
+  repositorio: string;
   skills: number;
+  nota: Item["seguranca"]["nota"];
+  portao: string | null; // gate code when a gate set the score to 0 (F4.5a)
 };
 
 export const LOTE = 60; // F1.4
 
 export const cartao = (i: Item): Cartao => ({
   id: i.id,
-  href: hrefPlugin(i),
+  href: hrefItem(i),
+  tipo: i.tipo,
   titulo: i.titulo,
   descricao: i.descricao,
   categoria: i.categoria,
-  marketplace: i.marketplace?.nome ?? i.repositorio,
+  fonteTier: i.fonteTier,
+  repositorio: i.repositorio,
   skills: i.skills.length,
+  nota: i.seguranca.nota,
+  portao: portaoDe(i.seguranca)?.codigo ?? null,
 });
 
 export const btn =
@@ -34,114 +48,232 @@ export const btnPrimario = cn(btn, "border-primary bg-primary text-primary-foreg
 export const btnContorno = cn(btn, "border-border bg-card text-foreground hover:bg-muted");
 
 export function Etiqueta({ categoria }: { categoria: string | null }) {
+  const locale = useLocale();
   return (
     <span className="inline-block rounded-full bg-tag px-2 py-0.5 text-xs font-semibold text-tag-foreground">
-      {rotulo(categoria)}
+      {rotulo(categoria, locale)}
+    </span>
+  );
+}
+
+// Source tier + repository (design SourceLabel). Official carries a check mark.
+export function Fonte({ tier, repositorio }: { tier: FonteTier; repositorio: string }) {
+  const t = useTranslations("fonte");
+  return (
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <span className={cn("inline-flex items-center gap-1 text-[13px]", tier === "oficial" ? "font-semibold text-foreground" : "text-muted-foreground")}>
+        {tier === "oficial" && <Check aria-hidden className="size-3.5" strokeWidth={2.5} />}
+        {t(tier)}
+      </span>
+      <span className="wrap-anywhere text-muted-foreground">{repositorio}</span>
     </span>
   );
 }
 
 export function Cabecalho() {
+  const t = useTranslations("lista");
   return (
     <div className="pt-4 pb-2">
-      <h1 id="titulo-lista" className="text-[26px] leading-tight font-bold tracking-tight sm:text-4xl">Ache um plugin para o Claude Code</h1>
-      <p className="mt-2 mb-5 max-w-[60ch] text-muted-foreground">
-        Busque por tarefa ou nome, filtre por categoria e copie o comando de instalação.
-      </p>
+      <h1 id="titulo-lista" className="text-[26px] leading-tight font-bold tracking-tight sm:text-4xl">
+        {t("titulo")}
+      </h1>
+      <p className="mt-2 mb-5 max-w-[60ch] text-muted-foreground">{t("lede")}</p>
     </div>
   );
 }
+
+const campo = "flex min-w-0 flex-1 basis-[140px] flex-col gap-1 text-sm text-muted-foreground sm:max-w-[220px]";
+const select = "min-h-11 w-full rounded-sm border border-input bg-card px-3 py-2 text-base text-foreground";
 
 type FiltrosProps = {
   categorias: Categoria[];
   total: number;
-  ativa: string; // "" = Todas
-  onEscolher?: (valor: string) => void;
+  f: Filtro;
+  ordem: Ordem; // effective order shown in the selector
+  aberto?: boolean; // small screens: filter panel open
+  onAlternar?: () => void;
+  onMudar?: (parcial: Partial<Filtro>) => void;
 };
 
-export function Filtros({ categorias, total, ativa, onEscolher }: FiltrosProps) {
-  const opcoes = [{ valor: "", rotulo: "Todas", total }, ...categorias];
+// Category chips (≥ 640 px) + one row of native selects. Below 640 px the category is a
+// select too and the whole panel folds behind a "Filtros" button (spec §6, small screens).
+export function Filtros({ categorias, total, f, ordem, aberto = false, onAlternar, onMudar }: FiltrosProps) {
+  const t = useTranslations("lista");
+  const tt = useTranslations();
+  const opcoes = [{ valor: "", rotulo: t("todas"), total }, ...categorias];
+  // Without handlers (server fallback) the fields are uncontrolled.
+  const sel = (valor: string, muda: (x: string) => void) =>
+    onMudar ? { value: valor, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => muda(e.target.value) } : { defaultValue: valor };
+  const ativos = [f.categoria, f.tipo, f.fonte, f.notaMin !== 1, !f.semNota].filter(Boolean).length;
+  const ordens: Ordem[] = f.q ? ["rel", "nota", "nota-asc", "nome"] : ["nota", "nota-asc", "nome"];
+  const chaveOrdem = { rel: "rel", nota: "nota", "nota-asc": "notaAsc", nome: "nome" } as const;
   return (
     <div>
-      <div role="group" aria-label="Filtrar por categoria" className="hidden flex-wrap gap-2 sm:flex">
+      <div role="group" aria-label={t("filtrarCategoria")} className="hidden flex-wrap gap-2 sm:flex">
         {opcoes.map((o) => (
           <button
             key={o.valor}
             type="button"
-            aria-pressed={o.valor === ativa}
-            onClick={onEscolher && (() => onEscolher(o.valor))}
+            aria-pressed={o.valor === f.categoria}
+            onClick={onMudar && (() => onMudar({ categoria: o.valor }))}
             className={cn(
               "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-sm",
-              o.valor === ativa ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted",
+              o.valor === f.categoria ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted",
             )}
           >
             {o.rotulo}
-            <span className={cn("tabular-nums", o.valor === ativa ? "opacity-85" : "text-muted-foreground")}>{o.total}</span>
+            <span className={cn("tabular-nums", o.valor === f.categoria ? "opacity-85" : "text-muted-foreground")}>{o.total}</span>
           </button>
         ))}
       </div>
-      <label className="flex flex-col gap-1 text-sm text-muted-foreground sm:hidden">
-        <span>Categoria</span>
-        <select
-          {...(onEscolher ? { value: ativa, onChange: (e) => onEscolher(e.target.value) } : { defaultValue: ativa })}
-          className="min-h-11 rounded-sm border border-input bg-card px-3 py-2 text-base text-foreground"
-        >
-          {opcoes.map((o) => (
-            <option key={o.valor} value={o.valor}>
-              {o.rotulo} ({o.total})
-            </option>
-          ))}
-        </select>
-      </label>
+      <button
+        type="button"
+        aria-expanded={aberto}
+        aria-controls="painel-filtros"
+        onClick={onAlternar}
+        className={cn(btnContorno, "w-full justify-between sm:hidden")}
+      >
+        <span>
+          {t("filtros")}
+          {ativos > 0 && <span className="ml-1.5 text-muted-foreground tabular-nums">({ativos})</span>}
+        </span>
+        <span aria-hidden className={cn("transition-transform", aberto && "rotate-180")}>
+          ▾
+        </span>
+      </button>
+      <div id="painel-filtros" className={cn("mt-3 flex-wrap items-end gap-3 sm:mt-4 sm:flex", aberto ? "flex" : "hidden")}>
+        <label className={cn(campo, "basis-full sm:hidden")}>
+          <span>{t("categoria")}</span>
+          <select {...sel(f.categoria, (x) => onMudar?.({ categoria: x }))} className={select}>
+            {opcoes.map((o) => (
+              <option key={o.valor} value={o.valor}>
+                {o.rotulo} ({o.total})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={campo}>
+          <span>{t("notaMin")}</span>
+          <select {...sel(String(f.notaMin), (x) => onMudar?.({ notaMin: Number(x) }))} className={select}>
+            {([0, 1, 2, 3, 4, 5] as const).map((n) => (
+              <option key={n} value={n}>
+                {t(`opcoesNota.n${n}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={campo}>
+          <span>{t("tipo")}</span>
+          <select {...sel(f.tipo, (x) => onMudar?.({ tipo: x as Filtro["tipo"] }))} className={select}>
+            <option value="">{t("todos")}</option>
+            <option value="plugin">{tt("tipo.plugin")}</option>
+            <option value="skill">{tt("tipo.skill")}</option>
+          </select>
+        </label>
+        <label className={campo}>
+          <span>{t("fonte")}</span>
+          <select {...sel(f.fonte, (x) => onMudar?.({ fonte: x as Filtro["fonte"] }))} className={select}>
+            <option value="">{t("todas")}</option>
+            <option value="oficial">{tt("fonte.oficial")}</option>
+            <option value="curada">{tt("fonte.curada")}</option>
+            <option value="descoberta">{tt("fonte.descoberta")}</option>
+          </select>
+        </label>
+        <label className={campo}>
+          <span>{t("ordem")}</span>
+          <select {...sel(ordem, (x) => onMudar?.({ ordem: x as Ordem }))} className={select}>
+            {ordens.map((o) => (
+              <option key={o} value={o}>
+                {t(`opcoesOrdem.${chaveOrdem[o]}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-h-11 basis-full cursor-pointer items-center gap-2.5 text-sm text-foreground sm:basis-auto">
+          <input
+            type="checkbox"
+            {...(onMudar ? { checked: f.semNota, onChange: (e) => onMudar({ semNota: e.target.checked }) } : { defaultChecked: f.semNota })}
+            className="size-5 accent-primary"
+          />
+          {t("semNota")}
+        </label>
+      </div>
     </div>
   );
 }
 
-export function Contagem({ mostrados, total, filtrado, carregando }: { mostrados: number; total: number; filtrado: boolean; carregando?: boolean }) {
+type ContagemProps = { n: number | null; ocultosZero?: number; onMostrar?: () => void };
+
+// F1.3 count (live region) and the score-0 items the default filter hides (F3.5, P-15).
+export function Contagem({ n, ocultosZero = 0, onMostrar }: ContagemProps) {
+  const t = useTranslations("lista");
   return (
-    <p role="status" aria-live="polite" className="mt-4 mb-3 text-sm text-muted-foreground tabular-nums">
-      {carregando ? (
-        "Carregando plugins…"
-      ) : filtrado ? (
-        <>
-          <strong className="text-foreground">{mostrados}</strong> de {total} plugins
-        </>
-      ) : (
-        <>
-          <strong className="text-foreground">{total}</strong> plugins
-        </>
+    <div className="mt-4 mb-3 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      <p role="status" aria-live="polite" className="tabular-nums">
+        {n == null ? t("carregando") : t.rich("contagem", { n, b: (c) => <strong className="text-foreground">{c}</strong> })}
+      </p>
+      {n != null && ocultosZero > 0 && (
+        <p className="flex items-center gap-2">
+          <span aria-hidden>·</span>
+          <span>{t("ocultos", { n: ocultosZero })}</span>
+          <span aria-hidden>·</span>
+          <button
+            type="button"
+            onClick={onMostrar}
+            className="inline-flex min-h-11 cursor-pointer items-center px-1 font-semibold text-primary underline-offset-2 hover:underline"
+          >
+            {t("mostrar")}
+          </button>
+        </p>
       )}
-    </p>
+    </div>
   );
 }
 
 const grade = "grid list-none gap-4 p-0 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]";
 
 export function Grade({ cartoes, onAbrir }: { cartoes: Cartao[]; onAbrir?: (href: string) => void }) {
+  const locale = useLocale();
+  const t = useTranslations();
   return (
     <ul id="lista" className={grade}>
-      {cartoes.map((c) => (
-        <li key={c.id}>
-          <article className="relative flex h-full flex-col rounded-lg border bg-card p-[18px] transition-[border-color,box-shadow] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:border-ring hover:shadow-[0_4px_16px_-8px_rgb(67_56_202/0.35)]">
-            <h2 className="text-[17px] leading-snug font-bold wrap-anywhere">
-              <Link
-                href={c.href}
-                prefetch={false}
-                onClick={onAbrir && (() => onAbrir(c.href))}
-                className="no-underline outline-none after:absolute after:inset-0 after:rounded-lg"
-              >
-                {c.titulo}
-              </Link>
-            </h2>
-            <p className="mt-1.5 line-clamp-2 flex-1 text-sm text-muted-foreground">{c.descricao}</p>
-            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
-              <Etiqueta categoria={c.categoria} />
-              <span>{c.marketplace}</span>
-              {c.skills > 0 && <span className="ml-auto">{c.skills === 1 ? "1 skill" : `${c.skills} skills`}</span>}
-            </p>
-          </article>
-        </li>
-      ))}
+      {cartoes.map((c) => {
+        const href = L(locale, c.href);
+        return (
+          <li key={c.id}>
+            <article className="relative flex h-full flex-col rounded-lg border bg-card p-[18px] transition-[border-color,box-shadow] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:border-ring hover:shadow-[0_4px_16px_-8px_rgb(67_56_202/0.35)]">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <SeloNota nota={c.nota} />
+                <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{t(`tipo.${c.tipo}`)}</span>
+              </div>
+              <h2 className="text-[17px] leading-snug font-bold wrap-anywhere">
+                <Link
+                  href={href}
+                  prefetch={false}
+                  onClick={onAbrir && (() => onAbrir(href))}
+                  className="no-underline outline-none after:absolute after:inset-0 after:rounded-lg"
+                >
+                  {c.titulo}
+                </Link>
+              </h2>
+              <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{c.descricao}</p>
+              {c.nota === 0 && c.portao && (
+                <p className="mt-3 flex items-start gap-2 rounded-sm border border-bad-border bg-bad px-2.5 py-2 text-[13px] font-semibold text-bad-foreground">
+                  <Escudo f={faixa(0)} className="mt-px size-4" />
+                  <span>{t("nota.grave", { motivo: textoMotivo(c.portao, locale) })}</span>
+                </p>
+              )}
+              {/* Spacer: the meta row sits at the bottom; the clamped description never stretches. */}
+              <div className="flex-1" />
+              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
+                <Etiqueta categoria={c.categoria} />
+                <Fonte tier={c.fonteTier} repositorio={c.repositorio} />
+                {c.skills > 0 && <span className="ml-auto">{t("lista.skills", { n: c.skills })}</span>}
+              </p>
+            </article>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -151,10 +283,11 @@ export function Esqueletos() {
     <ul className={grade} aria-busy="true">
       {Array.from({ length: 6 }, (_, i) => (
         <li key={i} aria-hidden="true" className="rounded-lg border p-[18px]">
-          <div className="h-[18px] w-[55%] animate-pulse rounded-md bg-muted" />
+          <div className="h-[22px] w-[45%] animate-pulse rounded-full bg-muted" />
+          <div className="mt-3.5 h-[18px] w-[60%] animate-pulse rounded-md bg-muted" />
           <div className="mt-3 h-3 animate-pulse rounded-md bg-muted" />
           <div className="mt-2 h-3 w-4/5 animate-pulse rounded-md bg-muted" />
-          <div className="mt-4 h-5 w-[35%] animate-pulse rounded-md bg-muted" />
+          <div className="mt-4 h-5 w-[60%] animate-pulse rounded-md bg-muted" />
         </li>
       ))}
     </ul>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { LISTA } from "@/lib/ui/indice";
 
 // Opening a detail page puts focus on its title (design §4).
@@ -14,16 +15,20 @@ export function FocarAoAbrir({ id }: { id: string }) {
 
 const nada = () => () => {};
 
-// "← Todos os plugins" returns to the list with the same ?q= and ?categoria=.
+// "← Todos os itens" returns to the list with the same search, filters and order, in the
+// language of the current page (the list may have been opened in the other one).
 export function Voltar() {
-  const href = useSyncExternalStore(
+  const locale = useLocale();
+  const t = useTranslations("detalhe");
+  const salvo = useSyncExternalStore(
     nada,
-    () => sessionStorage.getItem(LISTA) ?? "/",
-    () => "/",
+    () => sessionStorage.getItem(LISTA),
+    () => null,
   );
+  const href = salvo ? salvo.replace(/^\/(pt|en)(?=[/?]|$)/, `/${locale}`) : `/${locale}`;
   return (
     <Link href={href} className="inline-flex min-h-11 items-center gap-1.5 text-[15px] text-muted-foreground no-underline hover:text-foreground hover:underline">
-      <span aria-hidden>←</span> Todos os plugins
+      <span aria-hidden>←</span> {t("voltar")}
     </Link>
   );
 }
@@ -43,9 +48,10 @@ async function copiar(texto: string) {
 
 // F4.4: exact text to the clipboard, "Copiado ✓" for 2 s, announced by a live region.
 export function Comando({ rotulo, comando }: { rotulo: string; comando: string }) {
+  const t = useTranslations("detalhe");
   const [feito, setFeito] = useState(false);
-  const t = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(t.current), []);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
     <li className="[counter-increment:passo]">
       <p className="mb-2 flex items-center gap-2 text-sm font-semibold before:inline-grid before:size-[22px] before:flex-none before:place-items-center before:rounded-full before:bg-muted before:text-xs before:content-[counter(passo)]">
@@ -58,20 +64,20 @@ export function Comando({ rotulo, comando }: { rotulo: string; comando: string }
         </pre>
         <button
           type="button"
-          aria-label={`Copiar comando: ${comando}`}
+          aria-label={t("copiarAria", { comando })}
           onClick={async () => {
             await copiar(comando);
             setFeito(true);
-            clearTimeout(t.current);
-            t.current = setTimeout(() => setFeito(false), 2000);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => setFeito(false), 2000);
           }}
           className={`inline-flex min-h-11 min-w-24 flex-none cursor-pointer items-center justify-center border-t border-code-border px-3.5 text-sm font-semibold hover:bg-code-hover focus-visible:-outline-offset-3 min-[480px]:border-t-0 min-[480px]:border-l ${feito ? "text-success" : ""}`}
         >
-          {feito ? "Copiado ✓" : "Copiar"}
+          {feito ? t("copiado") : t("copiar")}
         </button>
       </div>
       <p className="sr-only" aria-live="polite">
-        {feito ? "Comando copiado." : ""}
+        {feito ? t("copiadoVivo") : ""}
       </p>
     </li>
   );

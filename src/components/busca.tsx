@@ -2,19 +2,21 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { trocarParametros } from "@/lib/ui/indice";
 
 export function CampoBusca(props: React.ComponentProps<"input">) {
+  const t = useTranslations("busca");
   return (
-    <div role="search" className="relative min-w-0 flex-1 basis-full min-[540px]:basis-0 md:ml-auto md:max-w-[560px]">
+    <div role="search" className="relative min-w-0 flex-1 basis-full max-[539px]:order-3 min-[540px]:basis-0 md:ml-auto md:max-w-[560px]">
       <label htmlFor="busca" className="sr-only">
-        Buscar plugins e skills
+        {t("rotulo")}
       </label>
       <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-muted-foreground" />
       <input
         id="busca"
         type="search"
-        placeholder="Buscar plugins e skills"
+        placeholder={t("rotulo")}
         autoComplete="off"
         spellCheck={false}
         aria-keyshortcuts="/"
@@ -32,13 +34,14 @@ export function CampoBusca(props: React.ComponentProps<"input">) {
   );
 }
 
-// Typing updates ?q= after 60 ms (design: SearchBox). On the list it only rewrites the
-// URL; elsewhere it goes back to the list with the term.
+// Typing updates ?q= after 60 ms (design: SearchBox). On the list (/pt, /en) it only
+// rewrites the URL; elsewhere it goes back to the list with the term.
 export function Busca() {
   const sp = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  const doUrl = pathname === "/" ? (sp.get("q") ?? "") : "";
+  const lista = `/${useLocale()}`;
+  const doUrl = pathname === lista ? (sp.get("q") ?? "") : "";
   const [valor, setValor] = useState(doUrl);
   const ref = useRef<HTMLInputElement>(null);
   const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -53,8 +56,11 @@ export function Busca() {
   const gravar = (v: string) => {
     clearTimeout(espera.current);
     espera.current = setTimeout(() => {
-      if (window.location.pathname === "/") trocarParametros({ q: v.trim() });
-      else if (v.trim()) router.push(`/?q=${encodeURIComponent(v.trim())}`);
+      const q = v.trim();
+      // Relevance only exists with a search: clearing the term drops it.
+      const rel = !q && new URLSearchParams(window.location.search).get("ordem") === "rel";
+      if (window.location.pathname === lista) trocarParametros({ q, ...(rel ? { ordem: "" } : {}) });
+      else if (q) router.push(`${lista}?q=${encodeURIComponent(q)}`);
     }, 60);
   };
 

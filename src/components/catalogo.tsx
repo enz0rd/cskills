@@ -1,24 +1,28 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import type { CatalogIndex } from "@/lib/catalog";
 import { criarBusca } from "@/lib/ui/busca";
-import { naCategoria, type Categoria } from "@/lib/ui/categorias";
+import type { Categoria } from "@/lib/ui/categorias";
+import { filtrado, filtrar, lerFiltro, ordemEfetiva, paraParametros, PADRAO, type Filtro } from "@/lib/ui/filtros";
 import { ABERTO, carregarIndice, LISTA, trocarParametros } from "@/lib/ui/indice";
 import { Aviso, btnContorno, btnPrimario, type Cartao, cartao, Contagem, Esqueletos, Filtros, Grade, LOTE } from "./lista";
 
+// inicial/nInicial/ocultosInicial: the default view (no URL parameters), computed on the
+// server with the same filtrar(), shown until the index arrives.
+type Props = { inicial: Cartao[]; nInicial: number; ocultosInicial: number; total: number; categorias: Categoria[] };
 
-type Props = { inicial: Cartao[]; total: number; categorias: Categoria[] };
-
-export function Catalogo({ inicial, total, categorias }: Props) {
+export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias }: Props) {
+  const t = useTranslations("lista");
   const sp = useSearchParams();
-  const q = (sp.get("q") ?? "").trim();
-  const cat = sp.get("categoria") ?? "";
-  const filtrado = Boolean(q || cat);
+  const f = useMemo(() => lerFiltro(sp), [sp]);
+  const comFiltro = filtrado(f) || f.ordem !== "";
 
   const [indice, setIndice] = useState<CatalogIndex | null>(null);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  const [aberto, setAberto] = useState(false);
   useEffect(() => {
     let vivo = true;
     carregarIndice().then(
@@ -31,13 +35,12 @@ export function Catalogo({ inicial, total, categorias }: Props) {
   const busca = useMemo(() => indice && criarBusca(indice.itens), [indice]);
   const resultado = useMemo(() => {
     if (!indice || !busca) return null;
-    const porId = new Map(indice.itens.map((i) => [i.id, i]));
-    const base = q ? busca(q).map((id) => porId.get(id)!) : indice.itens;
-    return (cat ? base.filter((i) => naCategoria(i, cat)) : base).map(cartao);
-  }, [indice, busca, q, cat]);
+    const r = filtrar(indice.itens, f, f.q ? busca(f.q) : null);
+    return { cartoes: r.itens.map(cartao), ocultosZero: r.ocultosZero };
+  }, [indice, busca, f]);
 
-  // Batch size resets when the query or the category changes.
-  const chave = `${q}\n${cat}`;
+  // Batch size resets when the search, a filter or the order changes.
+  const chave = sp.toString();
   const [lote, setLote] = useState({ chave, n: LOTE });
   const n = lote.chave === chave ? lote.n : LOTE;
 
@@ -59,64 +62,77 @@ export function Catalogo({ inicial, total, categorias }: Props) {
   });
 
   const total_ = indice?.total ?? total;
-  const escolher = (v: string) => trocarParametros({ categoria: v });
+  const mudar = (parcial: Partial<Filtro>) => {
+    // Picking the default order for the context stores nothing in the URL.
+    if ("ordem" in parcial && parcial.ordem === ordemEfetiva({ q: f.q, ordem: "" })) parcial = { ...parcial, ordem: "" };
+    trocarParametros(paraParametros(parcial));
+  };
   const abrir = (href: string) => {
     sessionStorage.setItem(LISTA, window.location.pathname + window.location.search);
     sessionStorage.setItem(ABERTO, href);
   };
   const limpar = () => {
-    if (q) {
-      trocarParametros({ q: "" });
-      const campo = document.getElementById("busca") as HTMLInputElement | null;
-      campo?.focus();
-    } else trocarParametros({ categoria: "" });
+    if (f.q) {
+      mudar({ q: "", ...(f.ordem === "rel" ? { ordem: "" as const } : {}) });
+      (document.getElementById("busca") as HTMLInputElement | null)?.focus();
+    } else mudar({ ...PADRAO, q: f.q, ordem: f.ordem });
   };
 
   let corpo: React.ReactNode;
-  let mostrados = 0;
+  let mostrados: number | null = null;
+  let ocultos = 0;
   let restantes = 0;
   if (resultado) {
-    mostrados = resultado.length;
-    restantes = Math.max(0, resultado.length - n);
-    corpo = resultado.length ? (
-      <Grade cartoes={resultado.slice(0, n)} onAbrir={abrir} />
+    mostrados = resultado.cartoes.length;
+    ocultos = resultado.ocultosZero;
+    restantes = Math.max(0, mostrados - n);
+    corpo = mostrados ? (
+      <Grade cartoes={resultado.cartoes.slice(0, n)} onAbrir={abrir} />
     ) : (
-      <Aviso
-        titulo={q ? `Nenhum plugin encontrado para “${q}”` : "Nenhum plugin nesta categoria"}
-        texto="Tente outro termo, confira a grafia ou veja todas as categorias."
-      >
+      <Aviso titulo={f.q ? t("vazioBusca", { q: f.q }) : t("vazioFiltro")} texto={t("vazioTexto")}>
         <button type="button" className={btnPrimario} onClick={limpar}>
-          {q ? "Limpar busca" : "Ver todas as categorias"}
+          {f.q ? t("limparBusca") : t("tirarFiltros")}
         </button>
       </Aviso>
     );
   } else if (erro) {
     corpo = (
-      <Aviso titulo="Não foi possível carregar os plugins" texto="Confira a sua conexão e tente de novo.">
-        <button type="button" className={btnPrimario} onClick={() => (setErro(false), setTentativa((t) => t + 1))}>
-          Tentar de novo
+      <Aviso titulo={t("erroTitulo")} texto={t("erroTexto")}>
+        <button type="button" className={btnPrimario} onClick={() => (setErro(false), setTentativa((x) => x + 1))}>
+          {t("tentar")}
         </button>
       </Aviso>
     );
-  } else if (!filtrado) {
+  } else if (!comFiltro) {
     // Index still loading: the server's first batch is already the right answer.
-    mostrados = total;
-    restantes = n > LOTE ? 0 : total - inicial.length;
+    mostrados = nInicial;
+    ocultos = ocultosInicial;
+    restantes = n > LOTE ? 0 : nInicial - inicial.length;
     corpo = (
       <>
         <Grade cartoes={inicial} onAbrir={abrir} />
-        {n > LOTE && <div className="mt-4"><Esqueletos /></div>}
+        {n > LOTE && (
+          <div className="mt-4">
+            <Esqueletos />
+          </div>
+        )}
       </>
     );
   } else corpo = <Esqueletos />;
 
   return (
     <>
-      <Filtros categorias={categorias} total={total_} ativa={cat} onEscolher={escolher} />
+      <Filtros
+        categorias={categorias}
+        total={total_}
+        f={f}
+        ordem={ordemEfetiva(f)}
+        aberto={aberto}
+        onAlternar={() => setAberto((a) => !a)}
+        onMudar={mudar}
+      />
       <div ref={lista}>
-        {erro && !resultado ? null : (
-          <Contagem mostrados={mostrados} total={total_} filtrado={filtrado} carregando={!resultado && filtrado && !erro} />
-        )}
+        {erro && !resultado ? null : <Contagem n={mostrados} ocultosZero={ocultos} onMostrar={() => mudar({ notaMin: 0 })} />}
         {corpo}
         {restantes > 0 && (
           <div className="mt-6 flex justify-center">
@@ -128,7 +144,7 @@ export function Catalogo({ inicial, total, categorias }: Props) {
                 setLote({ chave, n: n + LOTE });
               }}
             >
-              Mostrar mais ({restantes} restantes)
+              {t("mais", { n: restantes })}
             </button>
           </div>
         )}

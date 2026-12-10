@@ -14,11 +14,12 @@ export function carregarIndice(): Promise<CatalogIndex> {
   return pedido;
 }
 
-// Keys in sessionStorage so "← Todos os plugins" returns to the same list and card.
+// Keys in sessionStorage so "← Todos os itens" returns to the same list and card.
 export const LISTA = "cskills:lista";
 export const ABERTO = "cskills:aberto";
 
-// Search box ↔ list: the URL (?q=, ?categoria=) is the shared state.
+// Search box ↔ list: the URL (?q=, ?categoria=, ?notaMin=, …) is the shared state.
+// The path (/pt or /en) is kept.
 export function trocarParametros(muda: Record<string, string>) {
   const p = new URLSearchParams(window.location.search);
   for (const [k, v] of Object.entries(muda)) {
@@ -27,5 +28,5 @@ export function trocarParametros(muda: Record<string, string>) {
   }
   const qs = p.toString();
   // replaceState: no history entry per keystroke, and no request to the server (F2.1).
-  window.history.replaceState(null, "", qs ? `/?${qs}` : "/");
+  window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
 }
