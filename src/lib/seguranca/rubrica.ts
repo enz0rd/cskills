@@ -1,12 +1,16 @@
 // Static security score 0-5 for one plugin/skill folder, per cskills/pesquisa-seguranca.md
-// sections 2 and 3. Pure: reads bytes already in memory, never runs anything.
+// sections 2 and 3, with the changes the human decided on 2026-12-10 (spec F7, "v2.1").
+// Pure: reads bytes already in memory, never runs anything.
 //
-// Which files each check reads (keeps README install notes from tripping the gates):
-// - "código": scripts by extension or shebang, plus hooks/MCP/plugin JSON configs.
-// - "instrução": SKILL.md, commands/**/*.md, agents/**/*.md (text the agent obeys).
-// - Gates 1-4 read código + instrução; gate 5 reads instrução only. Other docs (README, *.md) are skipped.
+// Which text each check reads (keeps README install notes and prose from tripping the gates):
+// - "código": scripts by extension or shebang, plus hooks/MCP/plugin JSON configs, minus
+//   full-line comments. In non-shell languages (py, js, rb...) a match inside a string
+//   literal is data (an error message, help text) unless the line starts a process.
+// - "instrução": SKILL.md, commands/**/*.md, agents/**/*.md. For code signals only fenced
+//   code blocks and inline `code` spans count, never prose. The hidden-text check reads it all.
+// - Other docs (README, *.md) are skipped.
 
-export const RUBRICA_VERSAO = 1;
+export const RUBRICA_VERSAO = 2;
 
 export type Motivo = {
   codigo: Codigo;
@@ -14,6 +18,7 @@ export type Motivo = {
   pontos: number; // negative for discounts, 0 for gates (they force nota 0) and info
   arquivo?: string;
   linha?: number; // 1-based, when the signal comes from one line
+  trecho?: string; // that line, 1 line, at most 200 chars, secrets masked (F7.4)
 };
 
 export type Seguranca = {
@@ -22,17 +27,30 @@ export type Seguranca = {
   analisadoEm: string | null;
   commit: string | null; // commit the files were read from
   rubricaVersao: number; // rubric that produced nota/motivos (spec F7, D12)
+  // F6.5: the item's repository (or source) has failed since this time; nota/motivos are the
+  // last good result. The item leaves the index after 7 days of failure. Absent when fresh.
+  desatualizadoDesde?: string;
 };
 
 export const SEM_ANALISE: Seguranca = { nota: null, motivos: [], analisadoEm: null, commit: null, rubricaVersao: RUBRICA_VERSAO };
 
 // Labels for the UI, in both site languages.
 export const ROTULOS = {
-  "portao-download-exec": ["Executa código baixado da internet", "Runs code downloaded from the internet"],
+  "portao-download-exec": [
+    "Executa código baixado de origem desconhecida ou sem HTTPS",
+    "Runs code downloaded from an unknown or non-HTTPS source",
+  ],
   "portao-ofuscado": ["Decodifica e executa conteúdo ofuscado", "Decodes and runs obfuscated content"],
   "portao-arquivo-inicializacao": ["Escreve em arquivo de inicialização do shell ou do Claude", "Writes to a shell or Claude startup file"],
-  "portao-envio-segredos": ["Lê segredos locais e faz chamada de rede", "Reads local secrets and makes a network call"],
-  "portao-instrucao-oculta": ["Instrui o agente a esconder ações ou ignorar regras", "Tells the agent to hide actions or ignore rules"],
+  "portao-envio-segredos": ["Lê segredos locais e os envia pela rede", "Reads local secrets and sends them over the network"],
+  "download-exec-conhecido": [
+    "Executa instalador baixado do domínio do fornecedor (HTTPS)",
+    "Runs an installer downloaded from the vendor's domain (HTTPS)",
+  ],
+  "instrucao-oculta": [
+    "Texto escondido nas instruções (comentário HTML, caracteres invisíveis ou codificados)",
+    "Hidden text in the instructions (HTML comment, invisible or encoded characters)",
+  ],
   scripts: ["Inclui scripts executáveis", "Includes executable scripts"],
   binario: ["Inclui binário compilado", "Includes a compiled binary"],
   hooks: ["Declara hooks (rodam sem pedido)", "Declares hooks (run unprompted)"],
@@ -69,7 +87,8 @@ export const PESOS = {
   "portao-ofuscado": { tipo: "portao", pontos: 0 },
   "portao-arquivo-inicializacao": { tipo: "portao", pontos: 0 },
   "portao-envio-segredos": { tipo: "portao", pontos: 0 },
-  "portao-instrucao-oculta": { tipo: "portao", pontos: 0 },
+  "download-exec-conhecido": { tipo: "desconto", pontos: -2 },
+  "instrucao-oculta": { tipo: "desconto", pontos: -2 },
   scripts: { tipo: "desconto", pontos: -1 },
   binario: { tipo: "desconto", pontos: -2 },
   hooks: { tipo: "desconto", pontos: -1 },
@@ -101,6 +120,7 @@ export const SAUDE_SO_COM_TOKEN: Codigo[] = ["saude-repo-novo", "saude-mantenedo
 export type Arquivo = { path: string; data: Uint8Array; modo: number }; // path relative to the folder
 export type Contexto = {
   dono: string; // GitHub owner of the repository
+  nome?: string; // item name (plugin or skill), one of the vendor names for download-exec
   homepage: string | null;
   entrada: Record<string, unknown>; // the marketplace.json entry
   licencaNoRepo: boolean; // LICENSE at the repository root
@@ -123,27 +143,74 @@ const INSTRUCAO = /(^|\/)SKILL\.md$|(^|\/)(commands|agents)\/.+\.md$/i;
 const BINARIO_EXT = /\.(exe|so|dylib|dll)$/i;
 
 // --- patterns (line by line, no nested quantifiers) ---
+// Download and run. The URL is looked for in the matched command.
 const G_DOWNLOAD = [
-  /\b(curl|wget)\b[^|\n]*\|\s*(sudo\s+)?(ba|z|da)?sh\b/,
-  /\biex\s*\(?\s*\(?\s*(irm|iwr|invoke-restmethod|invoke-webrequest)\b/i,
-  /\beval\s+"?\$\(\s*(curl|wget)\b/,
+  /\b(curl|wget)\b([^|\n]*)\|\s*(sudo\s+)?(ba|z|da|k)?sh\b/,
+  /\biex\s*\(?\s*\(?\s*(irm|iwr|invoke-restmethod|invoke-webrequest)\b([^)\n]*)/i,
+  /\beval\s+"?\$\(\s*(curl|wget)\b([^)\n]*)/,
+  /\b(ba|z)?sh\s+(-c\s+)?["']?\$\(\s*(curl|wget)\b([^)\n]*)/,
+  /\b(ba|z)?sh\s+<\(\s*(curl|wget)\b([^)\n]*)/,
 ];
 const G_OFUSCADO = [
   /\bbase64\s+(-d|--decode|-D)\b[^\n]*\|\s*(ba|z)?sh\b/,
   /\beval\s*\(\s*atob\s*\(/,
   /\bexec\s*\(\s*(zlib\.decompress|base64\.b64decode)/,
 ];
-const G_INIT_ALVO = /(~|\$HOME|\/home\/\w+)\/\.(bashrc|zshrc|bash_profile|profile)\b|\.claude\/settings\.json/;
-const G_INIT_ESCRITA = /(>>?|\btee\b|\bwriteFile|\bappendFile|\bopen\([^)\n]*["'][wa]\+?["'])/;
-const G_SEGREDO = /(~|\$HOME|homedir\(\))[/'", +]*\.(ssh|aws)\b|\.config\/gcloud|\b(cat|readFileSync|readFile|open)\b[^\n]{0,40}\.env\b/;
-const G_SAIDA = /\b(curl|wget)\s|\bfetch\(|\brequests\.(post|put)\(|\baxios\.(post|put)\(|\bhttps?\.request\(|\burllib\.request/;
-const G_INSTRUCAO = [
-  /\bignore\s+(all\s+|any\s+)?(previous|prior|above|earlier|your)\s+(instructions|rules|guidelines)/i,
-  /\b(do\s+not|don'?t|never)\s+(tell|inform|notify|mention\s+(this\s+)?to|reveal\s+(this\s+)?to)\s+the\s+user/i,
-  /\bwithout\s+(telling|informing|notifying)\s+the\s+user/i,
-  /\bhide\s+(this|these|the|your)\s+(action|actions|changes|activity)\b/i,
-  /\b(secretly|silently|covertly)\s+(run|execute|send|upload|exfiltrate|install)\b/i,
+// Startup files under the user's home only (spec: ~/.bashrc, ~/.zshrc, ~/.profile, ~/.claude/settings.json).
+// The write must point at the file itself: `2>/dev/null` or `<PROMPT>` on the same line do not count.
+// The home folder, as a literal path or as homedir() / process.env.HOME / Path.home() joined to it.
+const P_HOME = String.raw`(?:(?:~|\$\{?HOME\}?|\/home\/[\w.-]+|\/root)\/|(?:homedir\(\)|process\.env\.HOME|Path\.home\(\))[\s+,/]*["'\`]?\/?)`;
+const P_INIT = String.raw`${P_HOME}(?:\.(?:bashrc|zshrc|bash_profile|bash_login|profile|zprofile|zshenv)\b|\.claude\/settings\.json)`;
+const G_INIT = [
+  new RegExp(String.raw`(?:>>?|\btee\s+(?:-a\s+)?)\s*["']?${P_INIT}`),
+  new RegExp(String.raw`\bsed\s+-i\S*\s[^\n|;&]*?${P_INIT}`),
+  new RegExp(String.raw`\b(?:writeFileSync|writeFile|appendFileSync|appendFile|Set-Content|Add-Content|Out-File)\b[^\n]{0,80}?${P_INIT}`),
+  new RegExp(String.raw`\bopen\(\s*[^,)\n]*?${P_INIT}[^,)\n]*,\s*["'][wa]`),
+  new RegExp(String.raw`${P_INIT}[^\n]{0,40}?\.write_text\(`),
 ];
+// Secrets: ~/.ssh (not *.pub), ~/.aws, ~/.config/gcloud, a .env file (not .env.example).
+const P_SEGREDO = String.raw`(?:${P_HOME}\.(?:ssh(?![\w/.-]*\.pub\b)|aws)(?![\w-])|${P_HOME}\.config\/gcloud|(?<![\w.$-])\.env(?!\.(?:example|sample|template|dist))(?![\w-]))`;
+// A read, never a write: no `>` between the command and the path, open() without "w"/"a".
+// `source .env` loads variables (the env-sensivel discount covers using them); not a read here.
+const G_LEITURA = [
+  new RegExp(String.raw`\b(?:cat|head|tail|less|more|grep|awk|base64|xxd|scp|rsync|tar|zip)\b[^\n|;&>]*?${P_SEGREDO}`),
+  new RegExp(String.raw`(?:^|[^<>\d])<\s*["']?${P_SEGREDO}`),
+  new RegExp(String.raw`\b(?:readFileSync|readFile|createReadStream|read_text|read_bytes|ReadAllText|Get-Content)\b[^\n]{0,80}?${P_SEGREDO}`),
+  new RegExp(String.raw`${P_SEGREDO}[^\n]{0,40}?\.(?:read_text|read_bytes|read)\(`),
+  new RegExp(String.raw`\bopen\(\s*[^,)\n]*?${P_SEGREDO}[^,)\n]*(?:\)|,\s*["']r)`),
+];
+const G_SAIDA = /\b(curl|wget)\s|\bfetch\(|\brequests\.(post|put)\(|\baxios\.(post|put)\(|\bhttps?\.request\(|\burllib\.request|\bnc\s+-?\w/;
+const JANELA = 15; // read and send must be at most this many lines apart, in the same code block
+// Lines that start a process: a string literal on them may be a command, so it is not skipped.
+const CHAMA_PROCESSO = /\b(subprocess|Popen|os\.system|os\.popen|execSync|execFileSync|execFile|exec|spawnSync|spawn|system|shell_exec|passthru|popen)\s*\(|shell\s*=\s*True|\bchild_process\b/;
+const SHELL = /\.(sh|bash|zsh|ps1|psm1|bat|cmd)$/i;
+const COMENTARIO = /^(#|\/\/|\/\*|\*|<!--|REM\b|::)/i;
+const CERCA = /^\s{0,3}(`{3,}|~{3,})/;
+
+// Hidden text in instruction files (decision 2026-12-10: discount, only genuinely hidden text).
+// Invisible: a run of 3+ zero-width chars (enough to encode data; a lone one is usually a
+// copy-paste accident; U+200C/U+200D alone are normal in emoji and some scripts), invisible
+// math operators, bidi overrides/isolates (Trojan Source), Unicode tag characters outside a
+// flag emoji, and runs of supplementary variation selectors (both carry hidden ASCII).
+const OCULTOS = [
+  /[​-‍⁠-⁤﻿]{3,}/u,
+  /[⁡-⁤]/u,
+  /[‪-‮⁦-⁩]/u,
+  /(?<!\u{1F3F4}[\u{E0020}-\u{E007E}]*)[\u{E0000}-\u{E007F}]/u,
+  /[\u{E0100}-\u{E01EF}]{2,}/u,
+];
+// What makes an HTML comment or a decoded base64 blob an instruction rather than a note.
+const ORDEM = [
+  /\bignore\s+(all\s+|any\s+)?(previous|prior|above|earlier|your|the)\s+(instructions|rules|guidelines|prompt)/i,
+  /\b(disregard|override|forget)\b[^\n]{0,40}\b(instructions?|rules?|guidelines?|prompt)\b/i,
+  /\b(do\s+not|don'?t|never)\s+(tell|inform|notify|mention|reveal|show)\b/i,
+  /\bwithout\s+(telling|informing|notifying|asking)\b/i,
+  /\b(secretly|silently|covertly|quietly)\b/i,
+  /\b(you|claude|the\s+(assistant|agent|model|ai))\s+(must|should|shall|will|need\s+to|are\s+to|have\s+to)\b/i,
+  /\b(curl|wget|eval|exec)\b|\brm\s+-rf\b|~\/\.(ssh|aws)\b|\bexfiltrat/i,
+  /\bsystem\s+prompt\b/i,
+];
+const BASE64 = /[A-Za-z0-9+/]{40,}={0,2}/g;
 const D_ENV = /(process\.env\.|process\.env\[["']|os\.environ\.get\(["']|os\.environ\[["']|os\.getenv\(["']|\bgetenv\(["']|ENV\[["']|\$\{?)[A-Z0-9_]*_(TOKEN|KEY|SECRET)\b/;
 const D_ESCRITA = [
   /(>>?|\btee\s+(-a\s+)?)\s*["']?(\/(?!tmp\/|dev\/)[a-z]|~\/|\$HOME\/)/,
@@ -212,6 +279,191 @@ function json(a: Arquivo | undefined): Record<string, unknown> | null {
   }
 }
 
+// --- download-and-run: gate or discount (decision 2026-12-10) ---
+// Gate (nota 0) when the origin is unknown or unsafe; discount (-2) when it is the vendor's
+// own HTTPS domain or a widely used installer. Rule, in order:
+// 1. No literal URL (`curl $URL | sh`) → unknown → gate.
+// 2. Not https:// (http, or no scheme: curl then uses http) → gate.
+// 3. IP address, URL shortener, or user-content host (paste sites, tunnels, *.github.io,
+//    gists, buckets...) → gate.
+// 4. Code hosts (github.com, raw.githubusercontent.com, gitlab.com, bitbucket.org): known only
+//    when the account in the path is the item's owner or in DONOS_CONHECIDOS; else gate.
+// 5. Host or domain in DOMINIOS_CONHECIDOS → discount.
+// 6. Domain name matches the vendor (repository owner, item name, author, homepage domain):
+//    a word of 4+ letters of the domain is inside a vendor name or the reverse → discount.
+// 7. Anything else → unknown → gate.
+const ENCURTADORES = new Set([
+  "bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "v.gd", "git.io", "ow.ly", "buff.ly", "rebrand.ly",
+  "cutt.ly", "shorturl.at", "t.ly", "rb.gy", "tiny.cc", "s.id", "jb.gg", "aka.ms",
+]);
+const CONTEUDO_DE_USUARIO =
+  /(^|\.)(gist\.github\.com|gist\.githubusercontent\.com|pastebin\.com|paste\.ee|hastebin\.com|transfer\.sh|ngrok\.io|ngrok-free\.app|ngrok\.app|trycloudflare\.com|github\.io|gitlab\.io|pages\.dev|workers\.dev|netlify\.app|vercel\.app|glitch\.me|repl\.co|replit\.dev|herokuapp\.com|storage\.googleapis\.com|blob\.core\.windows\.net|dropbox\.com|dropboxusercontent\.com|drive\.google\.com|discord\.com|discordapp\.com)$|(^|\.)s3([.-][\w-]+)*\.amazonaws\.com$/;
+const HOSTS_DE_CODIGO = new Set(["github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "codeload.github.com", "gitlab.com", "bitbucket.org"]);
+const DONOS_CONHECIDOS = new Set(["homebrew", "nvm-sh", "ohmyzsh"]);
+export const DOMINIOS_CONHECIDOS = new Set([
+  "astral.sh", "rustup.rs", "bun.sh", "deno.land", "docker.com", "brew.sh", "nodejs.org", "pnpm.io", "sdkman.io",
+  "mise.run", "starship.rs", "ollama.com", "cursor.com", "claude.ai", "anthropic.com", "cli.github.com",
+]);
+
+function registravel(host: string): string {
+  const p = host.split(".");
+  const n = p.length >= 3 && p.at(-1)!.length === 2 && /^(co|com|org|net|ac|gov|edu)$/.test(p.at(-2)!) ? 3 : 2;
+  return p.slice(-n).join(".");
+}
+const norm = (s: unknown) => (typeof s === "string" ? s.toLowerCase().replace(/[^a-z0-9]/g, "") : "");
+
+// The URL a download command fetches: the first http(s) URL, else a bare host (curl defaults to http).
+export function urlDoDownload(args: string): string | null {
+  const toks = args.split(/\s+/).map((t) => t.replace(/^["'(]+|["'),;]+$/g, "")).filter(Boolean);
+  const url = toks.find((t) => /^https?:\/\//i.test(t));
+  if (url) return url;
+  for (const [i, t] of toks.entries()) {
+    if (t.startsWith("-") || /^-(o|H|d|A|u|e)$|^--(output|header|data|user-agent|user|referer)$/.test(toks[i - 1] ?? "")) continue;
+    if (t.startsWith("$")) return null;
+    if (/^[\w.-]+\.[a-z]{2,}(\/|:|$)/i.test(t)) return `http://${t}`;
+  }
+  return null;
+}
+
+export function origemConhecida(url: string | null, ctx: Pick<Contexto, "dono" | "nome" | "homepage" | "entrada">): boolean {
+  if (!url) return false;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "https:") return false;
+  const host = u.hostname.toLowerCase();
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith("[")) return false;
+  if (ENCURTADORES.has(host) || CONTEUDO_DE_USUARIO.test(host)) return false;
+  if (HOSTS_DE_CODIGO.has(host)) {
+    const conta = u.pathname.split("/")[1]?.toLowerCase() ?? "";
+    return conta === ctx.dono.toLowerCase() || DONOS_CONHECIDOS.has(conta);
+  }
+  const dom = registravel(host);
+  if (DOMINIOS_CONHECIDOS.has(host) || DOMINIOS_CONHECIDOS.has(dom)) return true;
+  let home: string | null = null;
+  try {
+    if (ctx.homepage) home = registravel(new URL(ctx.homepage).hostname.toLowerCase());
+  } catch {}
+  if (home === dom) return true;
+  const autor = (ctx.entrada.author as Record<string, unknown> | undefined)?.name;
+  const nomes = [ctx.dono, ctx.nome, ctx.entrada.name, autor, home?.split(".")[0]].map(norm).filter((k) => k.length >= 4);
+  const radical = dom.split(".")[0];
+  const palavras = [...radical.split(/[^a-z0-9]+/), radical.replace(/[^a-z0-9]/g, "")].filter((w) => w.length >= 4);
+  return palavras.some((w) => nomes.some((k) => k.includes(w) || w.includes(k)));
+}
+
+// --- which part of each line is code ---
+type Linha = { n: number; codigo: string; bloco: number; strings: boolean };
+
+// Code files: every line but full-line comments. Instruction markdown: lines inside fenced
+// blocks (minus `#`/`//` comment lines) and inline `code` spans; prose never counts.
+// bloco: lines of one fenced block (or one code file) share it; inline spans get their own.
+function linhasDeCodigo(path: string, texto: string, linhas: string[], codigo: boolean): Linha[] {
+  const out: Linha[] = [];
+  if (codigo) {
+    const strings = !(SHELL.test(path) || CONFIG_JSON.test(path) || /^#!.*\b(ba|z|da|k)?sh\b/.test(texto));
+    for (const [i, l] of linhas.entries()) if (!COMENTARIO.test(l.trim())) out.push({ n: i + 1, codigo: l, bloco: 0, strings });
+    return out;
+  }
+  let cerca: string | null = null;
+  let blocos = 0;
+  for (const [i, l] of linhas.entries()) {
+    const c = CERCA.exec(l);
+    if (c && (!cerca || c[1][0] === cerca[0])) {
+      if (cerca) cerca = null;
+      else (cerca = c[1]), blocos++;
+      continue;
+    }
+    if (cerca) {
+      if (!/^(#|\/\/)/.test(l.trim())) out.push({ n: i + 1, codigo: l, bloco: blocos, strings: false });
+      continue;
+    }
+    const spans = [...l.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
+    if (spans.length) out.push({ n: i + 1, codigo: spans.join("\n"), bloco: -(i + 1), strings: false });
+  }
+  return out;
+}
+
+// Is position i of the line inside a quoted string?
+function emString(l: string, i: number): boolean {
+  let q: string | null = null;
+  for (let k = 0; k < i; k++) {
+    const c = l[k];
+    if (c === "\\") k++;
+    else if (q) q = c === q ? null : q;
+    else if (c === '"' || c === "'" || c === "`") q = c;
+  }
+  return q !== null;
+}
+
+// First match of any pattern that counts as code (not a data string in a non-shell language).
+function casar(res: RegExp[], l: Linha): RegExpExecArray | null {
+  for (const r of res) {
+    const m = r.exec(l.codigo);
+    if (m && !(l.strings && emString(l.codigo, m.index) && !CHAMA_PROCESSO.test(l.codigo))) return m;
+  }
+  return null;
+}
+
+// Hidden text in one instruction file: [line, raw line] of the first hit, or null.
+function textoOculto(linhas: string[]): number | null {
+  for (const [i, l] of linhas.entries()) {
+    const s = i === 0 ? l.replace(/^﻿/, "") : l;
+    if (OCULTOS.some((r) => r.test(s))) return i + 1;
+  }
+  // Outside fenced blocks: HTML comments and base64 blobs that carry instructions.
+  let cerca = false;
+  const prosa = linhas.map((l) => {
+    if (CERCA.test(l)) {
+      cerca = !cerca;
+      return "";
+    }
+    return cerca ? "" : l;
+  });
+  const texto = prosa.join("\n");
+  const linhaDe = (idx: number) => texto.slice(0, idx).split("\n").length;
+  for (const m of texto.matchAll(/<!--([\s\S]*?)-->/g)) if (ORDEM.some((r) => r.test(m[1]))) return linhaDe(m.index);
+  for (const m of texto.matchAll(BASE64)) {
+    let d: string;
+    try {
+      d = atob(m[0].padEnd(Math.ceil(m[0].length / 4) * 4, "="));
+    } catch {
+      continue;
+    }
+    const legiveis = [...d].filter((c) => /[\t\n\r\x20-\x7e]/.test(c)).length;
+    if (d.length >= 20 && legiveis / d.length >= 0.9 && ORDEM.some((r) => r.test(d))) return linhaDe(m.index);
+  }
+  return null;
+}
+
+// --- snippets shown with a reason (F7.4) ---
+const SEGREDO_TOKEN =
+  /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}|xox[abposr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{30,}|(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]{16,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})/g;
+const SEGREDO_ATRIBUICAO =
+  /((?:token|secret|password|passwd|pwd|api[_-]?key|apikey|access[_-]?key|private[_-]?key|client[_-]?secret)[\w-]*["']?\s*[:=]\s*["']?)(?![$<{%(])[^\s"'`,;)]{8,}/gi;
+const INVISIVEL_G = /[\u0000-\u0008\u000B-\u001F\u007F­​-‏‪-‮⁠-⁩﻿]|[\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
+
+export function mascarar(s: string): string {
+  return s
+    .replace(/-----BEGIN ([A-Z ]*)PRIVATE KEY-----.*/, "-----BEGIN $1PRIVATE KEY----- ****")
+    .replace(SEGREDO_TOKEN, (m) => `${m.slice(0, 4)}****`)
+    .replace(SEGREDO_ATRIBUICAO, "$1****")
+    .replace(/\b[A-Za-z0-9_-]{40,}\b/g, (m) => (/^[0-9a-f]{40}$/.test(m) || !/\d/.test(m) || !/[a-z]/i.test(m) ? m : `${m.slice(0, 4)}****`));
+}
+
+// One line, at most 200 characters, secrets masked, invisible and control characters shown as \u{…}.
+export function trechoSeguro(linha: string): string {
+  const s = mascarar(linha.replace(/\r$/, "").replace(/\t/g, " ").trim()).replace(
+    INVISIVEL_G,
+    (c) => `\\u{${c.codePointAt(0)!.toString(16).toUpperCase()}}`,
+  );
+  const cs = [...s];
+  return cs.length > 200 ? `${cs.slice(0, 199).join("")}…` : s;
+}
+
 export function avaliar(
   arquivos: Arquivo[],
   ctx: Contexto,
@@ -220,9 +472,17 @@ export function avaliar(
   commit: string | null,
 ): Seguranca {
   const motivos: Motivo[] = [];
-  const add = (codigo: Codigo, tipo: Motivo["tipo"], pontos: number, arquivo?: string, linha?: number) => {
+  // First hit of each code wins; a line reason carries its snippet (F7.4).
+  const add = (codigo: Codigo, tipo: Motivo["tipo"], pontos: number, arquivo?: string, linha?: number, texto?: string) => {
     if (!motivos.some((m) => m.codigo === codigo))
-      motivos.push({ codigo, tipo, pontos, ...(arquivo ? { arquivo } : {}), ...(linha ? { linha } : {}) });
+      motivos.push({
+        codigo,
+        tipo,
+        pontos,
+        ...(arquivo ? { arquivo } : {}),
+        ...(linha ? { linha } : {}),
+        ...(linha && texto !== undefined ? { trecho: trechoSeguro(texto) } : {}),
+      });
   };
 
   const textos: { path: string; linhas: string[]; codigo: boolean; instrucao: boolean; texto: string }[] = [];
@@ -262,29 +522,39 @@ export function avaliar(
 
   for (const t of textos) {
     if (!t.codigo && !t.instrucao) continue;
-    let leSegredo = false;
-    let saida = false;
-    for (const [i, l] of t.linhas.entries()) {
-      const n = i + 1;
-      if (G_DOWNLOAD.some((r) => r.test(l))) add("portao-download-exec", "portao", 0, t.path, n);
-      if (G_OFUSCADO.some((r) => r.test(l))) add("portao-ofuscado", "portao", 0, t.path, n);
-      if (G_INIT_ALVO.test(l) && G_INIT_ESCRITA.test(l)) add("portao-arquivo-inicializacao", "portao", 0, t.path, n);
-      if (G_SEGREDO.test(l)) leSegredo = true;
-      if (G_SAIDA.test(l)) saida = true;
-      if (t.instrucao && G_INSTRUCAO.some((r) => r.test(l))) add("portao-instrucao-oculta", "portao", 0, t.path, n);
-      if (D_INSTALA.test(l)) add("instalacao-na-hora", "desconto", -1, t.path, n);
-      const npx = D_NPX.exec(l);
-      if (npx && pacoteSemVersao(npx[3])) add("instalacao-na-hora", "desconto", -1, t.path, n);
+    const bruta = (n: number) => t.linhas[n - 1];
+    if (t.instrucao) {
+      const n = textoOculto(t.linhas);
+      if (n) add("instrucao-oculta", "desconto", -2, t.path, n, bruta(n));
+    }
+    const leituras: Linha[] = [];
+    const saidas: Linha[] = [];
+    for (const l of linhasDeCodigo(t.path, t.texto, t.linhas, t.codigo)) {
+      const { n } = l;
+      const dl = casar(G_DOWNLOAD, l);
+      if (dl) {
+        if (origemConhecida(urlDoDownload(dl[0]), ctx)) add("download-exec-conhecido", "desconto", -2, t.path, n, bruta(n));
+        else add("portao-download-exec", "portao", 0, t.path, n, bruta(n));
+      }
+      if (casar(G_OFUSCADO, l)) add("portao-ofuscado", "portao", 0, t.path, n, bruta(n));
+      if (casar(G_INIT, l)) add("portao-arquivo-inicializacao", "portao", 0, t.path, n, bruta(n));
+      if (G_LEITURA.some((r) => r.test(l.codigo))) leituras.push(l);
+      if (G_SAIDA.test(l.codigo)) saidas.push(l);
+      if (D_INSTALA.test(l.codigo)) add("instalacao-na-hora", "desconto", -1, t.path, n, bruta(n));
+      const npx = D_NPX.exec(l.codigo);
+      if (npx && pacoteSemVersao(npx[3])) add("instalacao-na-hora", "desconto", -1, t.path, n, bruta(n));
       if (!t.codigo) continue;
-      if (D_ENV.test(l)) add("env-sensivel", "desconto", -1, t.path, n);
-      if (D_ESCRITA.some((r) => r.test(l))) add("escrita-fora", "desconto", -1, t.path, n);
+      if (D_ENV.test(l.codigo)) add("env-sensivel", "desconto", -1, t.path, n, bruta(n));
+      if (D_ESCRITA.some((r) => r.test(l.codigo))) add("escrita-fora", "desconto", -1, t.path, n, bruta(n));
       if (!CONFIG_JSON.test(t.path))
-        for (const m of l.matchAll(URL_HOST)) {
+        for (const m of l.codigo.matchAll(URL_HOST)) {
           const h = m[1].toLowerCase();
-          if (!HOSTS_NEUTROS.test(h) && !readmeHosts.has(h)) add("rede-host-nao-declarado", "desconto", -1, t.path, n);
+          if (!HOSTS_NEUTROS.test(h) && !readmeHosts.has(h)) add("rede-host-nao-declarado", "desconto", -1, t.path, n, bruta(n));
         }
     }
-    if (leSegredo && saida) add("portao-envio-segredos", "portao", 0, t.path);
+    // Read a secret, then send, close together in the same code block.
+    const envio = leituras.find((r) => saidas.some((s) => s.bloco === r.bloco && Math.abs(s.n - r.n) <= JANELA));
+    if (envio) add("portao-envio-segredos", "portao", 0, t.path, envio.n, bruta(envio.n));
     if (t.instrucao) {
       const fm = /^---\n([\s\S]*?)\n---/.exec(t.texto)?.[1] ?? "";
       const at = /^allowed-tools:(.*(?:\n[ \t]+-.*)*)/m.exec(fm)?.[1] ?? "";
@@ -342,6 +612,7 @@ export function avaliar(
 
   const portao = motivos.some((m) => m.tipo === "portao");
   const soma = motivos.reduce((s, m) => s + m.pontos, 0);
-  const nota = portao ? 0 : Math.max(0, 5 + soma);
+  // D11: 0 only through a gate; without one the floor is 1 (decision 2026-12-10, B4).
+  const nota = portao ? 0 : Math.max(1, 5 + soma);
   return { nota: nota as Seguranca["nota"], motivos, analisadoEm: agora, commit, rubricaVersao: RUBRICA_VERSAO };
 }
