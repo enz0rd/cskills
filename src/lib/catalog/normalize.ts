@@ -1,30 +1,41 @@
-// Turns a raw marketplace.json into the one item shape the site uses.
+// Turns a raw marketplace.json entry or a SKILL.md folder into the one item shape the site uses.
 // Pure: no network, no Next.js imports, so `node --test` can run it directly.
+import { SEM_ANALISE, type Seguranca } from "../seguranca/rubrica.ts";
+
+export type TipoItem = "plugin" | "skill";
+
+// Spec §3 "fonte": oficial = anthropics/claude-plugins-official; curada = sources.json; descoberta = code search (token only).
+export type FonteTier = "oficial" | "curada" | "descoberta";
+
+export const REPO_OFICIAL = "anthropics/claude-plugins-official";
 
 export type Item = {
-  id: string; // "<plugin>@<marketplace>", unique
-  nome: string; // the plugin name used in the install command
-  titulo: string; // displayName when the source has one, else nome
+  // Plugin: "<plugin>@<marketplace name>", the same pair `/plugin install` uses, so two sources
+  // claiming one marketplace name collide on purpose (first source wins, see loadIndex).
+  // Skill: "<skill>@<owner>/<repo>". Scores are keyed by chave() in aplicar.ts, which adds the source repo.
+  id: string;
+  tipo: TipoItem;
+  nome: string; // plugin: name used to install; skill: its folder name (install target)
+  titulo: string; // displayName / SKILL.md name when present, else nome
   descricao: string;
   autor: string | null;
   categoria: string | null; // null: the UI shows "Sem categoria"
-  marketplace: { nome: string; repo: string };
-  origem: { tipo: string; url: string | null }; // https only
+  marketplace: { nome: string; repo: string } | null; // plugins only; null for skills
+  origem: { tipo: string; url: string | null; sha: string | null }; // url: https only; sha: commit pinned by the source, if any
   homepage: string | null;
-  skills: string[];
-  instalar: string[]; // commands to paste into Claude Code, in order
+  skills: string[]; // plugins only
+  instalar: string[]; // every command to paste, in order (plugin: marketplace add + install)
+  comandoInstalacao: string; // the main command (plugin: `/plugin install`; skill: the git copy command)
+  fonteTier: FonteTier;
+  repositorio: string; // "owner/repo" holding the item's files (code repo; marketplace repo when the code is not on GitHub)
+  caminho: string; // folder inside repositorio ("" = repository root)
   seguranca: Seguranca;
 };
 
-// Security score, filled by the build-time checker (not written yet): until then nota is null.
-export type Seguranca = {
-  nota: 0 | 1 | 2 | 3 | 4 | 5 | null;
-  motivos: string[];
-  analisadoEm: string | null;
-};
+export type { Seguranca } from "../seguranca/rubrica.ts";
 
 export type Catalog = {
-  marketplace: { nome: string; repo: string };
+  marketplace: { nome: string; repo: string } | null; // null for a skills repository
   lidoEm: string; // ISO time of the read
   total: number;
   descartados: { indice: number; motivo: string }[];
@@ -49,7 +60,7 @@ const https = (v: unknown): string | null => {
 
 const stripGit = (url: string) => url.replace(/\.git$/, "").replace(/\/$/, "");
 
-function resolveOrigem(source: unknown, repo: string): Item["origem"] {
+function resolveOrigem(source: unknown, repo: string): Omit<Item["origem"], "sha"> {
   if (typeof source === "string") {
     const path = source.replace(/^\.\//, "");
     return { tipo: "relativo", url: `https://github.com/${repo}/tree/main/${path}` };
@@ -89,9 +100,27 @@ function invalid(p: unknown): string | null {
   return null;
 }
 
-export function normalize(raw: unknown, repo: string, lidoEm: string): Catalog {
+const GITHUB_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+
+// Where a marketplace entry's files live on GitHub: repo, ref and folder. null when the
+// source is not a GitHub repository (npm, command, archive...), so it cannot be analyzed.
+export function alvoDoPlugin(source: unknown, mkRepo: string, mkRef: string): { repo: string; ref: string; raiz: string } | null {
+  if (typeof source === "string") return { repo: mkRepo, ref: mkRef, raiz: source.replace(/^\.\/?/, "").replace(/\/$/, "") };
+  if (!source || typeof source !== "object") return null;
+  const s = source as Raw;
+  const tipo = str(s.source);
+  const repo = tipo === "github" ? str(s.repo) : GITHUB_URL.exec(str(s.url) ?? "")?.[1] ?? null;
+  if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !["url", "git-subdir", "github"].includes(tipo ?? "")) return null;
+  const raiz = tipo === "git-subdir" ? (str(s.path) ?? "").replace(/^\.\/|\/$/g, "") : "";
+  return { repo, ref: str(s.sha) ?? str(s.ref) ?? "HEAD", raiz };
+}
+
+export const fonteTierDe = (repo: string): FonteTier => (repo === REPO_OFICIAL ? "oficial" : "curada");
+
+export function normalize(raw: unknown, repo: string, lidoEm: string, fonteTier: FonteTier = fonteTierDe(repo), ref = "main"): Catalog {
   const m = (raw ?? {}) as Raw;
-  const marketplace = { nome: str(m.name) ?? repo.split("/")[1], repo };
+  const marketplaceNome = str(m.name) ?? repo.split("/")[1];
+  const marketplace = { nome: marketplaceNome, repo };
   const plugins = Array.isArray(m.plugins) ? m.plugins : [];
   const descartados: Catalog["descartados"] = [];
   const seen = new Set<string>();
@@ -102,29 +131,100 @@ export function normalize(raw: unknown, repo: string, lidoEm: string): Catalog {
     if (motivo) return void descartados.push({ indice, motivo });
     const r = p as Raw;
     const nome = str(r.name)!;
-    const id = `${nome}@${marketplace.nome}`;
+    const id = `${nome}@${marketplaceNome}`;
     if (seen.has(id)) return void descartados.push({ indice, motivo: `nome repetido: ${nome}` });
     seen.add(id);
     const origem = resolveOrigem(r.source, repo);
     const homepage = https(r.homepage);
+    const alvo = alvoDoPlugin(r.source, repo, ref);
+    const instalar = [`/plugin marketplace add ${repo}`, `/plugin install ${nome}@${marketplaceNome}`];
     itens.push({
       id,
+      tipo: "plugin",
       nome,
       titulo: str(r.displayName) ?? nome,
       descricao: str(r.description) ?? "",
       autor: str((r.author as Raw | undefined)?.name),
       categoria: str(r.category),
       marketplace,
-      origem: { tipo: origem.tipo, url: origem.url ?? homepage },
+      origem: {
+        tipo: origem.tipo,
+        url: origem.url ?? homepage,
+        sha: typeof r.source === "object" ? str((r.source as Raw).sha) : null,
+      },
       homepage,
       skills: Array.isArray(r.skills)
         ? r.skills.flatMap((s) => (str(s) ? [str(s)!.replace(/\/$/, "").split("/").pop()!] : []))
         : [],
-      instalar: [`/plugin marketplace add ${repo}`, `/plugin install ${nome}@${marketplace.nome}`],
-      seguranca: { nota: null, motivos: [], analisadoEm: null },
+      instalar,
+      comandoInstalacao: instalar[1],
+      fonteTier,
+      repositorio: alvo?.repo ?? repo,
+      caminho: alvo?.raiz ?? "",
+      seguranca: SEM_ANALISE,
     });
   });
 
   itens.sort(porTitulo);
   return { marketplace, lidoEm, total: itens.length, descartados, itens };
+}
+
+// The skill folder name and path end up in a shell command the user pastes (P-10), so only
+// plain names are accepted: letters, digits, dot, dash, underscore; no "..".
+const SEGURO = /^(?!\.\.?$)[A-Za-z0-9._-]+$/;
+
+// Spec P-10: fetch the repository at the analyzed commit and copy only the skill folder.
+export function comandoSkill(repo: string, sha: string, caminho: string, nome: string): string {
+  return [
+    `d=$(mktemp -d)`,
+    `git -C "$d" init -q`,
+    `git -C "$d" fetch -q --depth 1 https://github.com/${repo}.git ${sha}`,
+    `git -C "$d" checkout -q FETCH_HEAD`,
+    `mkdir -p ~/.claude/skills`,
+    `cp -R "$d/${caminho}" ~/.claude/skills/${nome}`,
+    `rm -rf "$d"`,
+  ].join(" && ");
+}
+
+// One skill from a SKILL.md folder (spec D1). Returns a reason string when it is rejected.
+export function itemSkill(a: {
+  repo: string;
+  sha: string;
+  caminho: string; // folder of the SKILL.md, relative to the repository root
+  skillMd: string;
+  fonteTier: FonteTier;
+}): Item | string {
+  const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(a.skillMd)?.[1];
+  if (fm === undefined) return "SKILL.md sem cabeçalho";
+  const campo = (k: string) => {
+    const v = new RegExp(`^${k}:[ \\t]*(.*)$`, "m").exec(fm)?.[1]?.trim().replace(/^(["'])(.*)\1$/, "$2");
+    return v ? v : null;
+  };
+  const titulo = campo("name");
+  const descricao = campo("description");
+  if (!titulo || !descricao) return "SKILL.md sem name ou description";
+  const partes = a.caminho.split("/");
+  const nome = partes.at(-1) ?? "";
+  if (!a.caminho || !partes.every((p) => SEGURO.test(p)) || !/^[0-9a-f]{40}$/.test(a.sha) || !/^[\w.-]+\/[\w.-]+$/.test(a.repo))
+    return `caminho ou nome inseguro para o comando de instalação: ${a.caminho}`;
+  const cmd = comandoSkill(a.repo, a.sha, a.caminho, nome);
+  return {
+    id: `${nome}@${a.repo}`,
+    tipo: "skill",
+    nome,
+    titulo,
+    descricao,
+    autor: a.repo.split("/")[0],
+    categoria: null,
+    marketplace: null,
+    origem: { tipo: "skill", url: `https://github.com/${a.repo}/tree/${a.sha}/${a.caminho}`, sha: a.sha },
+    homepage: null,
+    skills: [],
+    instalar: [cmd],
+    comandoInstalacao: cmd,
+    fonteTier: a.fonteTier,
+    repositorio: a.repo,
+    caminho: a.caminho,
+    seguranca: SEM_ANALISE,
+  };
 }

@@ -1,23 +1,24 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { cacheLife } from "next/cache";
-import { loadIndex, type CatalogIndex, type Source } from "./load";
-import type { Catalog } from "./normalize";
-import sources from "./sources.json";
+import type { CatalogIndex } from "./load";
+import seed from "./index.seed.json";
 
-export type { Item } from "./normalize";
+export type { Item, FonteTier, TipoItem } from "./normalize";
 export type { CatalogIndex, Fonte, Source } from "./load";
+export type { Seguranca, Motivo } from "../seguranca/rubrica";
 
-// Last good read per source (key: tipo:repo:path), for this server instance (spec F6.3).
-const lastGood = new Map<string, Catalog>();
-
-// Built into the static output at `next build`, then regenerated in the background
-// at most every 6 hours (spec D3/F6). raw.githubusercontent.com needs no token.
-// Each source fails on its own (see loadIndex): a refresh serves its last good copy
-// with the old date, or marks it "erro". Only a required source (obrigatoria) with no
-// copy throws: at build the build fails and the last deploy stays up; on a fresh
-// instance Next.js keeps serving the last generated output
-// (docs: guides/incremental-static-regeneration.md, error handling).
+// index.json is written by the indexer (scripts/scan.ts, run by `prebuild`), so the site
+// itself never calls GitHub and the build works offline (CSKILLS_SCAN=0). Spec D3: later the
+// indexer publishes it on a data branch and this reads it from there; until the repository
+// exists it ships with the build. Read again at most every 6 hours ('use cache').
+// Missing file (fresh checkout without prebuild): the empty seed.
 export async function getCatalog(): Promise<CatalogIndex> {
   "use cache";
   cacheLife({ revalidate: 6 * 60 * 60 });
-  return loadIndex(sources as Source[], lastGood, fetch, new Date().toISOString());
+  try {
+    return JSON.parse(readFileSync(path.join(process.cwd(), "src/lib/catalog/generated/index.json"), "utf8"));
+  } catch {
+    return seed as CatalogIndex;
+  }
 }

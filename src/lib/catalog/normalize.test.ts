@@ -43,19 +43,23 @@ test("resolves the origin link for every source kind", () => {
   assert.deepEqual(get("agent-sdk-dev").origem, {
     tipo: "relativo",
     url: "https://github.com/anthropics/claude-plugins-official/tree/main/plugins/agent-sdk-dev",
+    sha: null,
   });
   assert.deepEqual(get("42crunch-api-security-testing").origem, {
     tipo: "git-subdir",
     url: "https://github.com/42Crunch-AI/claude-plugins/tree/v1.5.5/plugins/api-security-testing",
+    sha: "faf5305385de8afed9468904e8639be737aff39e",
   });
   assert.deepEqual(get("ai-plugins").origem, {
     tipo: "url",
     url: "https://github.com/endorlabs/ai-plugins",
+    sha: "2de00883bd2be8b8578b46ab09baf2c8731376de",
   });
   // "command" has no repository: falls back to the homepage
   assert.deepEqual(get("xcode").origem, {
     tipo: "command",
     url: "https://developer.apple.com/xcode/",
+    sha: null,
   });
 });
 
@@ -81,7 +85,7 @@ test("optional fields: missing author/category become null, displayName and skil
 test("garbage input gives an empty catalog, not a crash", () => {
   const empty = normalize(null, REPO, "x");
   assert.equal(empty.total, 0);
-  assert.equal(empty.marketplace.nome, "claude-plugins-official");
+  assert.equal(empty.marketplace!.nome, "claude-plugins-official");
 });
 
 test("B1: sorts by the shown title, ignoring case and accents", () => {

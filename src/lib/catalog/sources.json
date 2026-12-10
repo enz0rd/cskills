@@ -5,5 +5,12 @@
     "ref": "main",
     "path": ".claude-plugin/marketplace.json",
     "obrigatoria": true
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "anthropics/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
   }
 ]

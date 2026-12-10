@@ -1,11 +1,10 @@
-// Reads every source and merges them. Pure apart from the injected `fetchImpl`,
-// so tests run it offline with a fake fetch.
-import { normalize, porTitulo, type Catalog, type Item } from "./normalize.ts";
+// Reads every source and merges them. Pure apart from the injected `fetchImpl` (and the
+// optional skills-repo reader), so tests run it offline with a fake fetch.
+import { fonteTierDe, normalize, porTitulo, type Catalog, type FonteTier, type Item } from "./normalize.ts";
 
 // One entry of sources.json.
 // tipo "marketplace": a marketplace.json (official or third party), read from raw.githubusercontent.com.
-// tipo "skills-repo": a repository of SKILL.md folders. Declared but not read yet: listing a
-//   repo needs the GitHub API (token, rate limit) and the security check, which come later.
+// tipo "skills-repo": a repository of SKILL.md folders (read by the indexer from the repository tarball).
 // obrigatoria: if it fails with no previous copy, the whole read fails (the build stops).
 export type Source = {
   tipo: "marketplace" | "skills-repo";
@@ -13,7 +12,10 @@ export type Source = {
   ref: string;
   path?: string; // marketplace: path of marketplace.json; skills-repo: folder holding the skills
   obrigatoria?: boolean;
+  fonteTier?: FonteTier; // default: oficial for the official repo, curada otherwise; descoberta for code search
 };
+
+export type LerSkills = (src: Source, lidoEm: string) => Promise<Catalog>;
 
 // ok: read now. desatualizada: this read failed, the previous good copy is served
 // with its old lidoEm (spec F6.3). erro: failed and no copy, so 0 items.
@@ -28,18 +30,29 @@ export type Fonte = {
   descartados: Catalog["descartados"];
 };
 
-export type CatalogIndex = { lidoEm: string; total: number; fontes: Fonte[]; itens: Item[] };
+// What loadIndex returns: the sources read and merged, before scores.
+export type Leitura = { lidoEm: string; total: number; fontes: Fonte[]; itens: Item[] };
 
-const key = (s: Source) => `${s.tipo}:${s.repo}:${s.path ?? ""}`;
+// index.json, written by scripts/scan.ts and served by getCatalog() and GET /api/catalog.
+export type CatalogIndex = Leitura & {
+  geradoEm: string | null; // when the indexer ran (null: seed, never ran)
+  rubricaVersao: number; // rubric used for every item's score
+  comToken: boolean; // GitHub token present: source 3 and full repository health on (D13)
+};
 
-async function read(src: Source, lidoEm: string, fetchImpl: typeof fetch): Promise<Catalog> {
-  if (src.tipo !== "marketplace") throw new Error(`tipo ${src.tipo} ainda não suportado`);
-  const url = `https://raw.githubusercontent.com/${src.repo}/${src.ref}/${src.path}`;
-  const res = await fetchImpl(url);
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const c = normalize(await res.json(), src.repo, lidoEm);
-  for (const d of c.descartados) console.warn(`[catalog] ${src.repo} entrada ${d.indice} descartada: ${d.motivo}`);
-  return c;
+export const key = (s: Source) => `${s.tipo}:${s.repo}:${s.path ?? ""}`;
+
+async function read(src: Source, lidoEm: string, fetchImpl: typeof fetch, lerSkills?: LerSkills): Promise<Catalog> {
+  if (src.tipo === "marketplace") {
+    const url = `https://raw.githubusercontent.com/${src.repo}/${src.ref}/${src.path}`;
+    const res = await fetchImpl(url);
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    const c = normalize(await res.json(), src.repo, lidoEm, src.fonteTier ?? fonteTierDe(src.repo), src.ref);
+    for (const d of c.descartados) console.warn(`[catalog] ${src.repo} entrada ${d.indice} descartada: ${d.motivo}`);
+    return c;
+  }
+  if (src.tipo === "skills-repo" && lerSkills) return lerSkills(src, lidoEm);
+  throw new Error(`tipo ${src.tipo} ainda não suportado`);
 }
 
 // Sources are read in parallel and independently: one failing never drops the others.
@@ -49,8 +62,9 @@ export async function loadIndex(
   lastGood: Map<string, Catalog>,
   fetchImpl: typeof fetch,
   agora: string,
-): Promise<CatalogIndex> {
-  const results = await Promise.allSettled(sources.map((s) => read(s, agora, fetchImpl)));
+  lerSkills?: LerSkills,
+): Promise<Leitura> {
+  const results = await Promise.allSettled(sources.map((s) => read(s, agora, fetchImpl, lerSkills)));
 
   const lidos = results.map((r, i): { c: Catalog | null; fonte: Fonte } => {
     const src = sources[i];
@@ -100,5 +114,5 @@ function fonte(
   estado: Fonte["estado"],
   erro: string | null,
 ): Fonte {
-  return { nome: c.marketplace.nome, ...base, estado, erro, lidoEm: c.lidoEm, total: c.total, descartados: c.descartados };
+  return { nome: c.marketplace?.nome ?? base.repo.split("/")[1] ?? base.repo, ...base, estado, erro, lidoEm: c.lidoEm, total: c.total, descartados: c.descartados };
 }

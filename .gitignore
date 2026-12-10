@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# security scan output (scripts/scan.ts)
+/src/lib/catalog/generated/

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { loadIndex, type Source } from "./load.ts";
 import type { Catalog } from "./normalize.ts";
+import { SEM_ANALISE } from "../seguranca/rubrica.ts";
 
 const fixture = readFileSync(new URL("./__fixtures__/marketplace.sample.json", import.meta.url), "utf8");
 const OFICIAL: Source = {
@@ -84,7 +85,7 @@ test("two sources merge, keep their own ids, and stay sorted", async () => {
   assert.equal(new Set(idx.itens.map((i) => i.id)).size, 10);
   assert.ok(idx.itens.some((i) => i.id === "box@claude-plugins-official"));
   assert.ok(idx.itens.some((i) => i.id === "box@acme-plugins"));
-  assert.ok(idx.itens.every((i) => i.instalar[0].endsWith(i.marketplace.repo)));
+  assert.ok(idx.itens.every((i) => i.instalar[0].endsWith(i.marketplace!.repo)));
   const titulos = idx.itens.map((i) => i.titulo);
   assert.deepEqual(titulos, [...titulos].sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" })));
 });
@@ -120,14 +121,14 @@ test("the real sources.json parses into valid sources", () => {
 
 test("every item carries an empty security score until the checker runs", async () => {
   const { first } = await primed();
-  for (const i of first.itens) assert.deepEqual(i.seguranca, { nota: null, motivos: [], analisadoEm: null });
+  for (const i of first.itens) assert.deepEqual(i.seguranca, SEM_ANALISE);
 });
 
 test("a source reusing another's marketplace name cannot duplicate or replace its items", async () => {
   const impostor: Source = { ...TERCEIRO, repo: "evil/plugins" }; // serves the official name
   const idx = await loadIndex([OFICIAL, impostor], new Map(), ok, T1);
   assert.equal(idx.total, 5);
-  assert.ok(idx.itens.every((i) => i.marketplace.repo === OFICIAL.repo));
+  assert.ok(idx.itens.every((i) => i.marketplace!.repo === OFICIAL.repo));
   assert.equal(idx.fontes[1].total, 0);
   const repetidos = idx.fontes[1].descartados.filter((d) => /id já usado/.test(d.motivo));
   assert.equal(repetidos.length, 5);
