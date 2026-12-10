@@ -22,7 +22,10 @@ const decod = (s: string) => {
 // 6-hour refresh, and unknown names render on demand into notFound() (spec F6.4).
 export async function generateStaticParams() {
   const { itens } = await getCatalog();
-  return itens.map((i) => ({ marketplace: i.marketplace.nome, nome: i.nome }));
+  const params = itens.flatMap((i) => (i.tipo === "plugin" && i.marketplace ? [{ marketplace: i.marketplace.nome, nome: i.nome }] : []));
+  // Cache Components rejects an empty list (empty index, e.g. offline build from the seed):
+  // a placeholder that renders notFound().
+  return params.length ? params : [{ marketplace: "_", nome: "_" }];
 }
 
 async function item(params: Props["params"]) {
@@ -48,6 +51,7 @@ const novaAba = (
 export default async function Plugin({ params }: Props) {
   const { i, lidoEm } = await item(params);
   const [addMarketplace, instalar] = i.instalar;
+
   return (
     <article className={wrap}>
       <FocarAoAbrir id="titulo-plugin" />
@@ -57,7 +61,7 @@ export default async function Plugin({ params }: Props) {
           <header>
             <p className="mt-4 mb-1 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
               <Etiqueta categoria={i.categoria} />
-              <span>Marketplace {i.marketplace.nome}</span>
+              <span>Marketplace {i.marketplace?.nome}</span>
             </p>
             <h1 id="titulo-plugin" tabIndex={-1} className="text-[clamp(28px,6vw,40px)] leading-tight font-bold wrap-anywhere outline-none">
               {i.titulo}
@@ -111,8 +115,10 @@ export default async function Plugin({ params }: Props) {
             <dd className="wrap-anywhere">{i.autor ?? "Não informado"}</dd>
             <dt className="text-muted-foreground">Categoria</dt>
             <dd>{rotulo(i.categoria)}</dd>
-            <dt className="text-muted-foreground">Marketplace</dt>
-            <dd className="wrap-anywhere">{i.marketplace.nome}</dd>
+            <dt className="text-muted-foreground">Fonte</dt>
+            <dd className="wrap-anywhere">{i.fonteTier === "oficial" ? "Catálogo oficial" : i.fonteTier === "curada" ? "Comunidade (curada)" : "Descoberta"}</dd>
+            <dt className="text-muted-foreground">Repositório</dt>
+            <dd className="wrap-anywhere">{i.repositorio}</dd>
             <dt className="text-muted-foreground">Lido em</dt>
             <dd>
               <time dateTime={lidoEm}>{formatarData(lidoEm)}</time>
@@ -123,3 +129,4 @@ export default async function Plugin({ params }: Props) {
     </article>
   );
 }
+

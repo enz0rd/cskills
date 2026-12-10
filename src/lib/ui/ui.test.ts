@@ -52,10 +52,10 @@ test("F4.1/F6.4 detail lookup: present item found, removed item null", () => {
   const c = { itens };
   assert.equal(acharPlugin(c, "m", "figma")?.nome, undefined); // marketplace.nome comes from the fixture
   const real = base[0];
-  assert.equal(acharPlugin({ itens: base }, real.marketplace.nome, real.nome)?.id, real.id);
-  assert.equal(acharPlugin({ itens: base.slice(1) }, real.marketplace.nome, real.nome), null);
+  assert.equal(acharPlugin({ itens: base }, real.marketplace!.nome, real.nome)?.id, real.id);
+  assert.equal(acharPlugin({ itens: base.slice(1) }, real.marketplace!.nome, real.nome), null);
   assert.equal(acharPlugin({ itens: base }, "outro", real.nome), null);
-  assert.equal(hrefPlugin(real), `/plugin/${real.marketplace.nome}/${real.nome}`);
+  assert.equal(hrefPlugin(real), `/plugin/${real.marketplace!.nome}/${real.nome}`);
 });
 
 test("dates use one fixed time zone", () => {

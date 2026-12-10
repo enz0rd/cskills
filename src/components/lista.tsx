@@ -24,7 +24,7 @@ export const cartao = (i: Item): Cartao => ({
   titulo: i.titulo,
   descricao: i.descricao,
   categoria: i.categoria,
-  marketplace: i.marketplace.nome,
+  marketplace: i.marketplace?.nome ?? i.repositorio,
   skills: i.skills.length,
 });
 
