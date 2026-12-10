@@ -9,11 +9,11 @@ export const fuzzy = (termo: string) => (termo.length >= 5 ? 2 : termo.length >=
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-type Doc = { id: string; titulo: string; nome: string; descricao: string; autor: string; categoria: string; skills: string };
+type Doc = { id: string; titulo: string; nome: string; descricao: string; autor: string; categoria: string; skills: string; repositorio: string };
 
 export function criarBusca(itens: Item[]) {
   const ms = new MiniSearch<Doc>({
-    fields: ["titulo", "nome", "skills", "categoria", "autor", "descricao"],
+    fields: ["titulo", "nome", "skills", "categoria", "autor", "repositorio", "descricao"],
     processTerm: (t) => semAcento(t) || null,
     searchOptions: {
       boost: { titulo: 3, nome: 3, skills: 1.5, categoria: 1.5 }, // F2.2: name weighs most
@@ -31,7 +31,9 @@ export function criarBusca(itens: Item[]) {
       nome: i.nome,
       descricao: i.descricao,
       autor: i.autor ?? "",
-      categoria: i.categoria ? `${i.categoria} ${rotulo(i.categoria)}` : "Sem categoria",
+      // Both languages, so "segurança" and "security" find the same items on either page.
+      categoria: i.categoria ? `${i.categoria} ${rotulo(i.categoria, "pt")} ${rotulo(i.categoria, "en")}` : `${rotulo(null, "pt")} ${rotulo(null, "en")}`,
+      repositorio: i.repositorio.replace("/", " "),
       skills: i.skills.join(" "),
     })),
   );
