@@ -319,7 +319,10 @@ function tar(entradas: { nome: string; corpo?: string; tipo?: string; modo?: num
   const total = blocos.reduce((s, b) => s + b.length, 0);
   const out = new Uint8Array(total);
   let p = 0;
-  for (const b of blocos) (out.set(b, p), (p += b.length));
+  for (const b of blocos) {
+    out.set(b, p);
+    p += b.length;
+  }
   return gzipSync(out);
 }
 

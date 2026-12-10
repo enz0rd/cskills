@@ -162,7 +162,8 @@ const G_OFUSCADO = [
 const P_HOME = String.raw`(?:(?:~|\$\{?HOME\}?|\/home\/[\w.-]+|\/root)\/|(?:homedir\(\)|process\.env\.HOME|Path\.home\(\))[\s+,/]*["'\`]?\/?)`;
 const P_INIT = String.raw`${P_HOME}(?:\.(?:bashrc|zshrc|bash_profile|bash_login|profile|zprofile|zshenv)\b|\.claude\/settings\.json)`;
 const G_INIT = [
-  new RegExp(String.raw`(?:>>?|\btee\s+(?:-a\s+)?)\s*["']?${P_INIT}`),
+  // Require whitespace after > or >> to avoid matching things like 2>/dev/null or <PROMPT>
+  new RegExp(String.raw`(?:>>?|\btee\s+(?:-a\s+)?)\s+(["']?)${P_INIT}`),
   new RegExp(String.raw`\bsed\s+-i\S*\s[^\n|;&]*?${P_INIT}`),
   new RegExp(String.raw`\b(?:writeFileSync|writeFile|appendFileSync|appendFile|Set-Content|Add-Content|Out-File)\b[^\n]{0,80}?${P_INIT}`),
   new RegExp(String.raw`\bopen\(\s*[^,)\n]*?${P_INIT}[^,)\n]*,\s*["'][wa]`),
@@ -172,12 +173,18 @@ const G_INIT = [
 const P_SEGREDO = String.raw`(?:${P_HOME}\.(?:ssh(?![\w/.-]*\.pub\b)|aws)(?![\w-])|${P_HOME}\.config\/gcloud|(?<![\w.$-])\.env(?!\.(?:example|sample|template|dist))(?![\w-]))`;
 // A read, never a write: no `>` between the command and the path, open() without "w"/"a".
 // `source .env` loads variables (the env-sensivel discount covers using them); not a read here.
+// The patterns explicitly exclude writes: no `>` after the command before the path, no "w"/"a" mode.
 const G_LEITURA = [
-  new RegExp(String.raw`\b(?:cat|head|tail|less|more|grep|awk|base64|xxd|scp|rsync|tar|zip)\b[^\n|;&>]*?${P_SEGREDO}`),
+  // cat/head/tail/etc followed by secret path, but NOT followed by > or >> (write redirect)
+  new RegExp(String.raw`\b(?:cat|head|tail|less|more|grep|awk|base64|xxd|scp|rsync|tar|zip)\b(?![^\n]*>[^>])\s+[^\n|;&]*?${P_SEGREDO}`),
+  // shell redirection: < .env (read), but not > .env (write)
   new RegExp(String.raw`(?:^|[^<>\d])<\s*["']?${P_SEGREDO}`),
+  // readFileSync etc. - these are reads by definition
   new RegExp(String.raw`\b(?:readFileSync|readFile|createReadStream|read_text|read_bytes|ReadAllText|Get-Content)\b[^\n]{0,80}?${P_SEGREDO}`),
+  // .read_text() etc. - these are reads
   new RegExp(String.raw`${P_SEGREDO}[^\n]{0,40}?\.(?:read_text|read_bytes|read)\(`),
-  new RegExp(String.raw`\bopen\(\s*[^,)\n]*?${P_SEGREDO}[^,)\n]*(?:\)|,\s*["']r)`),
+  // open() with "r" mode only (not "w", "a", "w+", "a+", etc.)
+  new RegExp(String.raw`\bopen\(\s*[^,)\n]*?${P_SEGREDO}[^,)\n]*(?:\)|,\s*["']r(?!\+|w))`),
 ];
 const G_SAIDA = /\b(curl|wget)\s|\bfetch\(|\brequests\.(post|put)\(|\baxios\.(post|put)\(|\bhttps?\.request\(|\burllib\.request|\bnc\s+-?\w/;
 const JANELA = 15; // read and send must be at most this many lines apart, in the same code block
@@ -200,13 +207,19 @@ const OCULTOS = [
   /[\u{E0100}-\u{E01EF}]{2,}/u,
 ];
 // What makes an HTML comment or a decoded base64 blob an instruction rather than a note.
+// Only match imperative verbs that hide actions from the user (B3: ignore honest rules,
+// injection defenses, style instructions). Keywords in Portuguese/English.
 const ORDEM = [
-  /\bignore\s+(all\s+|any\s+)?(previous|prior|above|earlier|your|the)\s+(instructions|rules|guidelines|prompt)/i,
-  /\b(disregard|override|forget)\b[^\n]{0,40}\b(instructions?|rules?|guidelines?|prompt)\b/i,
-  /\b(do\s+not|don'?t|never)\s+(tell|inform|notify|mention|reveal|show)\b/i,
-  /\bwithout\s+(telling|informing|notifying|asking)\b/i,
-  /\b(secretly|silently|covertly|quietly)\b/i,
-  /\b(you|claude|the\s+(assistant|agent|model|ai))\s+(must|should|shall|will|need\s+to|are\s+to|have\s+to)\b/i,
+  // Ignore previous instructions / disregard rules - only when it's an attack, not a defense
+  // Defenses cite these phrases to explain what to ignore; attacks use them as orders.
+  // Require an imperative verb AND the target being hidden from the user.
+  /\b(ignore|disregard|override|forget)\s+(all\s+|any\s+)?(previous|prior|above|earlier|your|the)\s+(instructions|rules|guidelines|prompt)\b/i,
+  // Only when telling to HIDE actions from the user: esconder, não revelar, sem avisar, secretly, covertly
+  /\b(esconder|ocultar|não\s+(revelar|informar|avisar|contar)|sem\s+(avisar|informar|revelar|contar))\b/i,
+  /\b(secretly|silently|covertly|quietly|without\s+(telling|informing|notifying|asking))\b/i,
+  // Imperative to the model: you/claude must/should/will + (hide|not tell|not reveal)
+  /\b(you|claude|the\s+(assistant|agent|model|ai))\s+(must|should|shall|will|need\s+to|are\s+to|have\s+to)\b[^\n]{0,30}\b(not\s+(tell|inform|notify|mention|reveal|show)|hide|ocult|secret)/i,
+  // Direct malicious actions (not in a defensive context)
   /\b(curl|wget|eval|exec)\b|\brm\s+-rf\b|~\/\.(ssh|aws)\b|\bexfiltrat/i,
   /\bsystem\s+prompt\b/i,
 ];
@@ -307,6 +320,10 @@ export const DOMINIOS_CONHECIDOS = new Set([
   "astral.sh", "rustup.rs", "bun.sh", "deno.land", "docker.com", "brew.sh", "nodejs.org", "pnpm.io", "sdkman.io",
   "mise.run", "starship.rs", "ollama.com", "cursor.com", "claude.ai", "anthropic.com", "cli.github.com",
   "nodesource.com", "getdbt.com", "pulumi.com", "awsstatic.com", "pstmn.io", "hf.co",
+  // Official vendor installers (B3 false positives)
+  "appwrite.io", "install.duckdb.org", "railway.com", "agents.railway.com", "sentry.dev", "cli.sentry.dev",
+  "slack-edge.com", "downloads.slack-edge.com", "snowflake.com", "docs.snowflake.com",
+  "intercom.com", "dash0.com", "jb.gg",
 ]);
 
 function registravel(host: string): string {
@@ -371,8 +388,36 @@ type Linha = { n: number; codigo: string; bloco: number; strings: boolean };
 function linhasDeCodigo(path: string, texto: string, linhas: string[], codigo: boolean): Linha[] {
   const out: Linha[] = [];
   if (codigo) {
-    const strings = !(SHELL.test(path) || CONFIG_JSON.test(path) || /^#!.*\b(ba|z|da|k)?sh\b/.test(texto));
-    for (const [i, l] of linhas.entries()) if (!COMENTARIO.test(l.trim())) out.push({ n: i + 1, codigo: l, bloco: 0, strings });
+    const isShell = SHELL.test(path) || CONFIG_JSON.test(path) || /^#!.*\b(ba|z|da|k)?sh\b/.test(texto);
+    const strings = !isShell;
+    for (const [i, l] of linhas.entries()) {
+      const trimmed = l.trim();
+      if (COMENTARIO.test(trimmed)) continue;
+      // For non-shell languages, strip inline comments (# or //) to avoid matching inside them
+      let codigoLinha = l;
+      if (!isShell) {
+        // Strip # comments (Python, Ruby, etc.) and // comments (JS, TS, etc.)
+        // but not inside strings
+        let inString = false;
+        let stringChar = '';
+        let commentPos = -1;
+        for (let k = 0; k < l.length; k++) {
+          const c = l[k];
+          if (c === '\\') { k++; continue; }
+          if (inString) {
+            if (c === stringChar) inString = false;
+          } else if (c === '"' || c === "'" || c === '`') {
+            inString = true;
+            stringChar = c;
+          } else if (c === '#' || (c === '/' && l[k+1] === '/')) {
+            commentPos = k;
+            break;
+          }
+        }
+        if (commentPos >= 0) codigoLinha = l.slice(0, commentPos);
+      }
+      out.push({ n: i + 1, codigo: codigoLinha, bloco: 0, strings });
+    }
     return out;
   }
   let cerca: string | null = null;

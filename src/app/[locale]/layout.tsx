@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { SiteFooter, SiteHeader } from "@/components/site";
+import { Background } from "@/components/Background";
 import { ehLocale, htmlLang, routing } from "@/i18n/routing";
 import "../globals.css";
 
@@ -31,11 +32,13 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
   if (!ehLocale(locale)) notFound();
   return (
     <html lang={htmlLang(locale)} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full flex-col relative">
+        {/* React Bits Aurora animated background */}
+        <Background />
         <NextIntlClientProvider>
           <SiteHeader />
           {/* min-w-0: a flex child grows to its widest content otherwise (QA bug B2). */}
-          <main id="conteudo" tabIndex={-1} className="min-w-0 flex-1 pt-6 pb-12 outline-none">
+          <main id="conteudo" tabIndex={-1} className="min-w-0 flex-1 pt-6 pb-12 outline-none relative z-10 page-enter">
             {children}
           </main>
           <SiteFooter />

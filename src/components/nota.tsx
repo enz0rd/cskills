@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { Seguranca } from "@/lib/catalog";
 import { chaveNivel, faixa, type Faixa } from "@/lib/ui/nota";
 import { cn } from "@/lib/utils";
+import ShinyText from "./ShinyText";
 
 export const CORES: Record<Faixa, string> = {
   good: "bg-good text-good-foreground border-good-border",
@@ -43,18 +44,34 @@ export function Escudo({ f, className }: { f: Faixa; className?: string }) {
 export function SeloNota({ nota, className }: { nota: Seguranca["nota"]; className?: string }) {
   const t = useTranslations("nota");
   const f = faixa(nota);
+  const isHighScore = nota !== null && nota >= 4;
   return (
     <span
       data-nota={nota ?? "nulo"}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1.5 text-[13px] leading-snug whitespace-nowrap",
+        "score-badge inline-flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1.5 text-[13px] leading-snug whitespace-nowrap",
         coresNota(nota),
         className,
       )}
     >
       <Escudo f={f} className="size-4" />
       <span className="sr-only">{t("rotulo")}: </span>
-      {nota != null && <b className="font-bold tabular-nums">{nota}/5</b>}
+      {nota != null && (
+        <ShinyText
+          text={`${nota}/5`}
+          color="currentColor"
+          shineColor="currentColor"
+          speed={isHighScore ? 3 : 2}
+          angle={120}
+          shineWidth={50}
+          softness={0.7}
+          bands={1}
+          glow={isHighScore ? 0.3 : 0}
+          trigger="hover"
+          pauseOnHover
+          className="font-bold tabular-nums"
+        />
+      )}
       <span>{t(chaveNivel(nota))}</span>
     </span>
   );

@@ -23,10 +23,10 @@ export function SiteHeader() {
       >
         {t("pular")}
       </a>
-      <header className="sticky top-0 z-10 border-b bg-background">
+      <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className={`${wrap} flex min-h-[68px] flex-wrap items-center gap-x-4 gap-y-3 py-3`}>
-          <Link href={L(locale)} aria-label={t("inicio")} className="inline-flex min-h-11 items-center gap-2 no-underline">
-            <LogoHorizontal className="h-6 w-auto" />
+          <Link href={L(locale)} aria-label={t("inicio")} className="inline-flex min-h-11 items-center gap-2 no-underline transition-transform duration-200 hover:scale-[1.02]">
+            <LogoHorizontal className="h-6 w-auto transition-transform duration-300 hover:-rotate-1" />
             <span className="rounded-full bg-muted px-2 py-[3px] text-[11px] font-semibold tracking-normal text-muted-foreground">
               {t("naoOficial")}
             </span>

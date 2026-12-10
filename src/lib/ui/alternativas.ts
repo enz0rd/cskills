@@ -2,5 +2,5 @@
 // `caminho` is the path without the language prefix ("/", "/sobre", "/plugin/…").
 export function alternativas(caminho: string) {
   const c = caminho === "/" ? "" : caminho;
-  return { languages: { "pt-BR": `/pt${c}`, en: `/en${c}`, "x-default": `/en${c}` } };
+  return { languages: { pt: `/pt${c}`, en: `/en${c}`, "x-default": `/en${c}` } };
 }

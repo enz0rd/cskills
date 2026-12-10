@@ -8,11 +8,11 @@ import { trocarParametros } from "@/lib/ui/indice";
 export function CampoBusca(props: React.ComponentProps<"input">) {
   const t = useTranslations("busca");
   return (
-    <div role="search" className="relative min-w-0 flex-1 basis-full max-[539px]:order-3 min-[540px]:basis-0 md:ml-auto md:max-w-[560px]">
+    <div role="search" className="search-focus relative min-w-0 flex-1 basis-full max-[539px]:order-3 min-[540px]:basis-0 md:ml-auto md:max-w-[560px]">
       <label htmlFor="busca" className="sr-only">
         {t("rotulo")}
       </label>
-      <Simbolo className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground" />
+      <Simbolo className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground transition-opacity duration-200 peer-focus:opacity-50" />
       <input
         id="busca"
         type="search"
@@ -21,12 +21,12 @@ export function CampoBusca(props: React.ComponentProps<"input">) {
         spellCheck={false}
         aria-keyshortcuts="/"
         aria-controls="lista"
-        className="peer min-h-11 w-full rounded-sm border border-input bg-card py-2.5 pr-11 pl-10 text-base text-foreground placeholder:text-muted-foreground"
+        className="peer min-h-11 w-full rounded-sm border border-input bg-card py-2.5 pr-11 pl-10 text-base text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-200 focus:ring-2 focus:ring-ring/30 focus:border-ring"
         {...props}
       />
       <kbd
         aria-hidden
-        className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded border bg-muted px-[7px] py-1 font-mono text-xs leading-none text-muted-foreground peer-focus:hidden peer-[:not(:placeholder-shown)]:hidden"
+        className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded border bg-muted px-[7px] py-1 font-mono text-xs leading-none text-muted-foreground peer-focus:hidden peer-[:not(:placeholder-shown)]:hidden transition-opacity duration-200"
       >
         /
       </kbd>

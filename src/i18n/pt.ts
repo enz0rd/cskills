@@ -84,9 +84,11 @@ const pt = {
     longo3: "Sinais que pedem leitura antes de instalar.",
     longo2: "Vários sinais de risco.",
     longo1: "Muitos sinais de risco. Evite.",
-    longo0: "Sinal grave (portão). Não instale.", // nota 0 só existe com portão
+    longo0: "Sinal grave (portão). Não instale.",
+    longo0SemPortao: "Nota 0 sem sinal grave: soma de riscos. Evite.",
     longoNulo: "A análise não rodou ou não leu os arquivos. Não é bom nem ruim.",
     grave: "Sinal grave: {motivo}",
+    semPortao: "Nota 0 sem sinal grave: soma de riscos.",
     desatualizadoCurto: "Desatualizado: a última leitura do repositório falhou",
   },
   detalhe: {
@@ -111,6 +113,8 @@ const pt = {
     semPontos: "sem desconto",
     aviso0: "Não recomendado. {motivo}.",
     aviso0b: "A análise encontrou um sinal grave e a nota foi para 0. Se instalar mesmo assim, leia o código antes.",
+    aviso0SemPortao: "Não recomendado. A soma dos sinais de risco levou a nota a 0.",
+    aviso0bSemPortao: "Não há sinal grave (portão), mas a combinação de riscos resultou na nota mínima. Leia os sinais antes de instalar.",
     aviso12: "Encontramos sinais de risco; leia os motivos antes de instalar.",
     instalar: "Como instalar",
     instalarDica: "Cole no Claude Code ou no terminal, na ordem. O site não executa nada.",

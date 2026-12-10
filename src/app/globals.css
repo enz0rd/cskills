@@ -176,6 +176,66 @@
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-heading: var(--font-sans);
+
+  /* Custom animations */
+  --animate-fade-in: fade-in 0.3s ease-out forwards;
+  --animate-fade-in-up: fade-in-up 0.4s ease-out forwards;
+  --animate-fade-in-down: fade-in-down 0.3s ease-out forwards;
+  --animate-scale-in: scale-in 0.25s ease-out forwards;
+  --animate-slide-in-right: slide-in-right 0.3s ease-out forwards;
+  --animate-slide-in-left: slide-in-left 0.3s ease-out forwards;
+  --animate-shimmer: shimmer 1.5s ease-in-out infinite;
+  --animate-score-pulse: score-pulse 2s ease-in-out infinite;
+  --animate-mesh-drift: mesh-drift 40s ease-in-out infinite;
+  --animate-ripple: ripple 400ms ease-out;
+  --animate-panel-slide: panel-slide 300ms ease-out forwards;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes fade-in-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in-down {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes slide-in-right {
+    from { opacity: 0; transform: translateX(16px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes slide-in-left {
+    from { opacity: 0; transform: translateX(-16px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  @keyframes score-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+  }
+  @keyframes ripple {
+    0% { transform: scale(0); opacity: 0.4; }
+    100% { transform: scale(2.5); opacity: 0; }
+  }
+  @keyframes panel-slide {
+    from { opacity: 0; transform: translateY(-8px); max-height: 0; }
+    to { opacity: 1; transform: translateY(0); max-height: 500px; }
+  }
+  @keyframes mesh-drift {
+    0%, 100% { background-position: 0% 0%, 100% 100%, 0% 0%; }
+    25% { background-position: 5% 5%, 95% 95%, 5% 5%; }
+    50% { background-position: 10% 0%, 90% 100%, 0% 10%; }
+    75% { background-position: 5% -5%, 95% 105%, -5% 5%; }
+  }
 }
 
 @layer base {
@@ -186,6 +246,177 @@
   input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+/* ==========================================================================
+   Animated Background — subtle gradient mesh, respects reduced motion
+   ========================================================================== */
+@layer utilities {
+  .bg-mesh {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -20%, var(--highlight-subtle), transparent),
+      radial-gradient(ellipse 60% 40% at 100% 100%, var(--primary), transparent 60%),
+      radial-gradient(ellipse 50% 50% at 0% 0%, var(--highlight), transparent 55%),
+      var(--background);
+    opacity: 1;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .bg-mesh {
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, var(--highlight-subtle), transparent),
+        radial-gradient(ellipse 60% 40% at 100% 100%, var(--primary), transparent 60%),
+        radial-gradient(ellipse 50% 50% at 0% 0%, var(--highlight), transparent 55%),
+        var(--background);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bg-mesh {
+      background-size: 200% 200%, 200% 200%, 200% 200%, auto;
+      animation: var(--animate-mesh-drift);
+    }
+  }
+}
+
+/* ==========================================================================
+   Global Animations & Transitions
+   ========================================================================== */
+@layer utilities {
+  /* Stagger delay utility */
+  .stagger-1 { animation-delay: 0.05s; }
+  .stagger-2 { animation-delay: 0.1s; }
+  .stagger-3 { animation-delay: 0.15s; }
+  .stagger-4 { animation-delay: 0.2s; }
+  .stagger-5 { animation-delay: 0.25s; }
+  .stagger-6 { animation-delay: 0.3s; }
+
+  /* Animation classes using @theme variables */
+  .animate-fade-in { animation: var(--animate-fade-in); }
+  .animate-fade-in-up { animation: var(--animate-fade-in-up); }
+  .animate-fade-in-down { animation: var(--animate-fade-in-down); }
+  .animate-scale-in { animation: var(--animate-scale-in); }
+  .animate-slide-in-right { animation: var(--animate-slide-in-right); }
+  .animate-slide-in-left { animation: var(--animate-slide-in-left); }
+  .animate-shimmer { animation: var(--animate-shimmer); }
+  .animate-score-pulse { animation: var(--animate-score-pulse); }
+
+  /* Respect reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade-in,
+    .animate-fade-in-up,
+    .animate-fade-in-down,
+    .animate-scale-in,
+    .animate-slide-in-right,
+    .animate-slide-in-left,
+    .animate-shimmer,
+    .animate-score-pulse,
+    .bg-mesh {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .bg-mesh {
+      background-size: auto;
+    }
+  }
+}
+
+/* ==========================================================================
+   Interactive States — buttons, links, cards, inputs
+   ========================================================================== */
+@layer components {
+  /* Card lift on hover/focus — subtle, performant */
+  .card-interactive {
+    @apply transition-[transform,box-shadow,border-color] duration-200 ease-out;
+  }
+  .card-interactive:hover,
+  .card-interactive:focus-within {
+    @apply -translate-y-1 shadow-[0_8px_24px_-8px_rgb(67_56_202/0.25)] border-ring/50;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card-interactive:hover,
+    .card-interactive:focus-within {
+      transform: none;
+      box-shadow: none;
+    }
+  }
+
+  /* Button press ripple */
+  .btn-ripple {
+    @apply relative overflow-hidden;
+  }
+  .btn-ripple::after {
+    content: "";
+    @apply absolute rounded-[inherit] bg-current opacity-0;
+    pointer-events: none;
+  }
+  .btn-ripple:active::after {
+    animation: var(--animate-ripple);
+    inset: -50%;
+  }
+
+  /* Search input focus glow */
+  .search-focus {
+    @apply transition-[box-shadow,border-color] duration-200;
+  }
+  .search-focus:focus-within {
+    @apply ring-2 ring-ring/30 border-ring;
+  }
+
+  /* Filter chip transition */
+  .filter-chip {
+    @apply transition-[background-color,border-color,color,transform] duration-200 ease-out;
+  }
+  .filter-chip:hover {
+    @apply -translate-y-0.5;
+  }
+  .filter-chip:active {
+    @apply translate-y-0 scale-[0.98];
+  }
+
+  /* Score badge base (no animation) */
+  .score-badge {
+    /* Base styles only - no animation by default */
+  }
+
+  /* Score badge entrance animation - use on list items that re-mount on filter changes */
+  .score-badge-enter {
+    @apply animate-scale-in;
+  }
+
+  /* Skeleton shimmer */
+  .skeleton-shimmer {
+    @apply relative overflow-hidden bg-muted;
+    background: linear-gradient(
+      90deg,
+      var(--muted) 25%,
+      color-mix(in oklch, var(--muted-foreground) 10%, transparent) 50%,
+      var(--muted) 75%
+    );
+    background-size: 200% 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .skeleton-shimmer {
+      animation: var(--animate-shimmer);
+    }
+  }
+
+  /* Page transition for main content */
+  .page-enter {
+    animation: var(--animate-fade-in-up);
+  }
+
+  /* List item staggered entrance */
+  .list-item-enter {
+    opacity: 0;
+    animation: var(--animate-fade-in-up);
+  }
+
+  /* Filter panel animation */
+  .animate-panel-slide {
+    animation: var(--animate-panel-slide);
+  }
 }

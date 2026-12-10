@@ -44,6 +44,9 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
   const [lote, setLote] = useState({ chave, n: LOTE });
   const n = lote.chave === chave ? lote.n : LOTE;
 
+  // Animation key changes when filter/search params change, triggering re-animation
+  const animationKey = sp.toString();
+
   const lista = useRef<HTMLDivElement>(null);
   const focarEm = useRef<number | null>(null);
   useEffect(() => {
@@ -87,7 +90,7 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
     ocultos = resultado.ocultosZero;
     restantes = Math.max(0, mostrados - n);
     corpo = mostrados ? (
-      <Grade cartoes={resultado.cartoes.slice(0, n)} onAbrir={abrir} />
+      <Grade cartoes={resultado.cartoes.slice(0, n)} onAbrir={abrir} animationKey={animationKey} />
     ) : (
       // B6: every match is a hidden score-0 item. Saying "nothing found" would be false.
       ocultos > 0 ? (
@@ -125,16 +128,35 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
     mostrados = nInicial;
     ocultos = ocultosInicial;
     restantes = n > LOTE ? 0 : nInicial - inicial.length;
-    corpo = (
-      <>
-        <Grade cartoes={inicial} onAbrir={abrir} />
-        {n > LOTE && (
-          <div className="mt-4">
-            <Esqueletos />
+    // B6: if the initial batch has only hidden score-0 items, show the proper empty state.
+    if (inicial.length === 0 && ocultosInicial > 0) {
+      corpo = (
+        <Aviso
+          titulo={t("vazioSoOcultosFiltro")}
+          texto={t("vazioSoOcultosTexto", { n: ocultosInicial })}
+        >
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" className={btnPrimario} onClick={() => mudar({ notaMin: 0 })}>
+              {t("mostrarOcultos", { n: ocultosInicial })}
+            </button>
+            <button type="button" className={btnContorno} onClick={limpar}>
+              {t("tirarFiltros")}
+            </button>
           </div>
-        )}
-      </>
-    );
+        </Aviso>
+      );
+    } else {
+      corpo = (
+        <>
+          <Grade cartoes={inicial} onAbrir={abrir} />
+          {n > LOTE && (
+            <div className="mt-4">
+              <Esqueletos />
+            </div>
+          )}
+        </>
+      );
+    }
   } else corpo = <Esqueletos />;
 
   return (

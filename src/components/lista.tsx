@@ -11,6 +11,8 @@ import { faixa, portaoDe, textoMotivo } from "@/lib/ui/nota";
 import { hrefItem } from "@/lib/ui/plugin";
 import { cn } from "@/lib/utils";
 import { Escudo, SeloNota } from "./nota";
+import SplitText from "./SplitText";
+import GlareHover from "./GlareHover";
 
 export type Cartao = {
   id: string;
@@ -45,7 +47,7 @@ export const cartao = (i: Item): Cartao => ({
 });
 
 export const btn =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border px-[18px] py-2.5 text-[15px] font-semibold no-underline transition-colors";
+  "btn-ripple inline-flex min-h-11 items-center justify-center gap-2 rounded-sm border px-[18px] py-2.5 text-[15px] font-semibold no-underline transition-colors";
 export const btnPrimario = cn(btn, "border-primary bg-primary text-primary-foreground hover:brightness-110");
 export const btnContorno = cn(btn, "border-border bg-card text-foreground hover:bg-muted");
 
@@ -76,9 +78,16 @@ export function Cabecalho() {
   const t = useTranslations("lista");
   return (
     <div className="pt-4 pb-2">
-      <h1 id="titulo-lista" className="text-[26px] leading-tight font-bold tracking-tight sm:text-4xl">
-        {t("titulo")}
-      </h1>
+      <SplitText
+        id="titulo-lista"
+        text={t("titulo")}
+        tag="h1"
+        splitType="chars"
+        effect="rise"
+        className="mb-2 text-[26px] leading-tight font-bold tracking-tight sm:text-4xl"
+        delay={30}
+        duration={1}
+      />
       <p className="mt-2 mb-5 max-w-[60ch] text-muted-foreground">{t("lede")}</p>
     </div>
   );
@@ -119,7 +128,7 @@ export function Filtros({ categorias, total, f, ordem, aberto = false, onAlterna
             aria-pressed={o.valor === f.categoria}
             onClick={onMudar && (() => onMudar({ categoria: o.valor }))}
             className={cn(
-              "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-sm",
+              "filter-chip inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-sm",
               o.valor === f.categoria ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted",
             )}
           >
@@ -143,7 +152,7 @@ export function Filtros({ categorias, total, f, ordem, aberto = false, onAlterna
           ▾
         </span>
       </button>
-      <div id="painel-filtros" className={cn("mt-3 flex-wrap items-end gap-3 sm:mt-4 sm:flex", aberto ? "flex" : "hidden")}>
+      <div id="painel-filtros" className={cn("mt-3 flex-wrap items-end gap-3 sm:mt-4 sm:flex overflow-hidden transition-all duration-300 ease-out", aberto ? "flex max-h-96 opacity-100 animate-panel-slide" : "hidden max-h-0 opacity-0")}>
         <label className={cn(campo, "basis-full sm:hidden")}>
           <span>{t("categoria")}</span>
           <select {...sel(f.categoria, (x) => onMudar?.({ categoria: x }))} className={select}>
@@ -234,19 +243,22 @@ export function Contagem({ n, ocultosZero = 0, onMostrar }: ContagemProps) {
 
 const grade = "grid list-none gap-4 p-0 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]";
 
-export function Grade({ cartoes, onAbrir }: { cartoes: Cartao[]; onAbrir?: (href: string) => void }) {
+export function Grade({ cartoes, onAbrir, animationKey }: { cartoes: Cartao[]; onAbrir?: (href: string) => void; animationKey?: string }) {
   const locale = useLocale();
   const t = useTranslations();
+  const tn = useTranslations("nota");
   return (
     <ul id="lista" className={grade}>
-      {cartoes.map((c) => {
+      {cartoes.map((c, index) => {
         const href = L(locale, c.href);
+        // animationKey forces re-animation when filter/search changes
         return (
-          <li key={c.id}>
-            <article className="relative flex h-full flex-col rounded-lg border bg-card p-[18px] transition-[border-color,box-shadow] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring hover:border-ring hover:shadow-[0_4px_16px_-8px_rgb(67_56_202/0.35)]">
+          <li key={`${c.id}-${animationKey ?? ""}`} style={{ animationDelay: `${Math.min(index * 50, 300)}ms` }} className="list-item-enter">
+            <GlareHover className="block" variant="streak" glareOpacity={0.35} glareAngle={-45} glareSize={40} softness={0.7} mode="hover">
+              <article className="card-interactive relative flex h-full flex-col rounded-lg border bg-card p-[18px] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex flex-wrap items-center gap-1.5">
-                  <SeloNota nota={c.nota} />
+                  <SeloNota nota={c.nota} className="score-badge-enter" />
                   {c.desatualizado && (
                     <span title={t("nota.desatualizadoCurto")} className="inline-flex size-5 items-center justify-center rounded-full border border-dashed text-[11px] font-bold text-muted-foreground">
                       <span aria-hidden>!</span>
@@ -267,10 +279,14 @@ export function Grade({ cartoes, onAbrir }: { cartoes: Cartao[]; onAbrir?: (href
                 </Link>
               </h2>
               <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{c.descricao}</p>
-              {c.nota === 0 && c.portao && (
+              {c.nota === 0 && (
                 <p className="mt-3 flex items-start gap-2 rounded-sm border border-bad-border bg-bad px-2.5 py-2 text-[13px] font-semibold text-bad-foreground">
                   <Escudo f={faixa(0)} className="mt-px size-4" />
-                  <span>{t("nota.grave", { motivo: textoMotivo(c.portao, locale) })}</span>
+                  <span>
+                    {c.portao
+                      ? t("nota.grave", { motivo: textoMotivo(c.portao, locale) })
+                      : tn("semPortao")}
+                  </span>
                 </p>
               )}
               {/* Spacer: the meta row sits at the bottom; the clamped description never stretches. */}
@@ -281,7 +297,8 @@ export function Grade({ cartoes, onAbrir }: { cartoes: Cartao[]; onAbrir?: (href
                 {c.skills > 0 && <span className="ml-auto">{t("lista.skills", { n: c.skills })}</span>}
               </p>
             </article>
-          </li>
+          </GlareHover>
+        </li>
         );
       })}
     </ul>
@@ -292,12 +309,12 @@ export function Esqueletos() {
   return (
     <ul className={grade} aria-busy="true">
       {Array.from({ length: 6 }, (_, i) => (
-        <li key={i} aria-hidden="true" className="rounded-lg border p-[18px]">
-          <div className="h-[22px] w-[45%] animate-pulse rounded-full bg-muted" />
-          <div className="mt-3.5 h-[18px] w-[60%] animate-pulse rounded-md bg-muted" />
-          <div className="mt-3 h-3 animate-pulse rounded-md bg-muted" />
-          <div className="mt-2 h-3 w-4/5 animate-pulse rounded-md bg-muted" />
-          <div className="mt-4 h-5 w-[60%] animate-pulse rounded-md bg-muted" />
+        <li key={i} aria-hidden="true" className="rounded-lg border p-[18px] skeleton-shimmer" style={{ animationDelay: `${i * 100}ms` }}>
+          <div className="h-[22px] w-[45%] rounded-full" />
+          <div className="mt-3.5 h-[18px] w-[60%] rounded-md" />
+          <div className="mt-3 h-3 rounded-md" />
+          <div className="mt-2 h-3 w-4/5 rounded-md" />
+          <div className="mt-4 h-5 w-[60%] rounded-md" />
         </li>
       ))}
     </ul>
