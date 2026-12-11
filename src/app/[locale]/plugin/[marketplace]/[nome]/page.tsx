@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCatalog } from "@/lib/catalog";
+import { paraPrerender } from "@/lib/catalog/prerender";
 import { alternativas } from "@/lib/ui/alternativas";
 import { acharPlugin, hrefPlugin } from "@/lib/ui/plugin";
 import { DetalheItem } from "@/components/item";
@@ -15,12 +16,13 @@ const decod = (s: string) => {
   }
 };
 
-// Every plugin is prerendered at build, in both languages. The page still looks the item up
+// The most relevant plugins are prerendered at build, in both languages (prerender.ts); the
+// rest render on their first visit. The page still looks the item up
 // in the current catalog, so an item removed from the source gives 404 after the next 6-hour
 // refresh, and unknown names render on demand into notFound() (spec F6.4).
 export async function generateStaticParams() {
   const { itens } = await getCatalog();
-  const params = itens.flatMap((i) => (i.tipo === "plugin" && i.marketplace ? [{ marketplace: i.marketplace.nome, nome: i.nome }] : []));
+  const params = paraPrerender(itens, "plugin").flatMap((i) => (i.marketplace ? [{ marketplace: i.marketplace.nome, nome: i.nome }] : []));
   // Cache Components rejects an empty list (empty index, e.g. offline build from the seed):
   // a placeholder that renders notFound().
   return params.length ? params : [{ marketplace: "_", nome: "_" }];
