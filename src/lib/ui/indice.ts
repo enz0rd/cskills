@@ -1,12 +1,12 @@
 "use client";
-// The browser loads the whole index once (GET /api/catalog, prerendered, ~124 KB gzip)
-// to search and filter without the server (spec D4, F2.1). One request per page load.
+// The browser loads the list once (GET /api/lista: the index without detail-only fields,
+// prerendered) to search and filter without the server (spec D4, F2.1). One request per page load.
 import type { CatalogIndex } from "@/lib/catalog";
 
 let pedido: Promise<CatalogIndex> | null = null;
 
 export function carregarIndice(): Promise<CatalogIndex> {
-  pedido ??= fetch("/api/catalog").then((r) => {
+  pedido ??= fetch("/api/lista").then((r) => {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return r.json();
   });

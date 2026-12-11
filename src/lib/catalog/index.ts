@@ -6,6 +6,7 @@ import { lerIndiceRemoto } from "./remoto";
 import seed from "./index.seed.json";
 import type { Item } from "./normalize";
 import { acharPlugin, acharSkill } from "../ui/plugin";
+import { enxugar } from "./lista";
 
 export type { Item, FonteTier, TipoItem } from "./normalize";
 export type { CatalogIndex, Fonte, Source } from "./load";
@@ -42,11 +43,18 @@ function carregar(): Promise<CatalogIndex> {
 }
 
 // Read again at most every 6 hours ('use cache').
-// The whole index: the home page and GET /api/catalog (the browser searches it).
+// The whole index: the home page and GET /api/catalog.
 export async function getCatalog(): Promise<CatalogIndex> {
   "use cache";
   cacheLife({ revalidate: 6 * 60 * 60 });
   return carregar();
+}
+
+// The list the browser searches (GET /api/lista): the index without detail-only fields.
+export async function getLista(): Promise<CatalogIndex> {
+  "use cache";
+  cacheLife({ revalidate: 6 * 60 * 60 });
+  return enxugar(await carregar());
 }
 
 // What every page shows in the footer, plus the sources for the Sobre page.
