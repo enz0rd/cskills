@@ -28,9 +28,9 @@ jobs:
           cat > /tmp/shot.mjs <<'JS'
           import { chromium } from "playwright";
           const casos = [
-            ["webgpu-escuro", ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--ignore-gpu-blocklist"], "dark", 1280, 800],
-            ["webgpu-claro", ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--ignore-gpu-blocklist"], "light", 1280, 800],
-            ["webgpu-celular", ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=vulkan", "--use-vulkan=swiftshader", "--ignore-gpu-blocklist"], "dark", 390, 844],
+            ["webgpu-escuro", ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"], "dark", 1280, 800],
+            ["webgpu-claro", ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"], "light", 1280, 800],
+            ["webgpu-celular", ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader", "--use-webgpu-adapter=swiftshader", "--use-angle=swiftshader", "--ignore-gpu-blocklist"], "dark", 390, 844],
             ["sem-webgpu", ["--disable-features=WebGPU"], "dark", 1280, 800],
           ];
           for (const [nome, args, cs, w, h] of casos) {
@@ -49,12 +49,12 @@ jobs:
             const t0 = Date.now();
             p.on("console", (m) => /lost|Instance|destroy/.test(m.text()) && logs.length < 3 && console.log("T", nome, Date.now() - t0, m.text().slice(0, 120)));
             await p.waitForTimeout(1500);
-            if (0) console.log("FOTO", nome + "-1s", (await p.screenshot({ type: "jpeg", quality: 55, scale: "css" })).toString("base64"));
+            console.log("FOTO", nome + "-1s", (await p.screenshot({ type: "jpeg", quality: 55, scale: "css" })).toString("base64"));
             await p.waitForTimeout(4500);
             const info = await p.evaluate(async () => {
               const c = document.querySelector("body > div canvas");
               const r = c?.getBoundingClientRect();
-              const ad = "gpu" in navigator ? await navigator.gpu.requestAdapter().then((a) => !!a).catch(() => false) : null;
+              const ad = null;
               return { gpu: "gpu" in navigator, adapter: ad, canvas: r ? [r.width, r.height, c.width, c.height] : null, fundoCss: !!document.querySelector(".fundo") };
             });
             console.log("RESULTADO", nome, JSON.stringify(info), logs.filter((l) => !/Download the React DevTools/.test(l)).slice(0, 25).map((l) => l.slice(0, 160)).join(" | "));
