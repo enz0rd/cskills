@@ -1,0 +1,28 @@
+name: verificar
+on:
+  push:
+    branches: [main-verifica]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: time npm run build
+      - run: |
+          npx next start -p 3000 > /tmp/s.log 2>&1 &
+          sleep 8
+          echo "RESULTADO api bytes=$(curl -sf localhost:3000/api/catalog | wc -c) gzip=$(curl -sf -H 'accept-encoding: gzip' localhost:3000/api/catalog | wc -c)"
+          echo "RESULTADO home=$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/pt)"
+          echo "RESULTADO plugin-raro=$(curl -s -o /dev/null -w '%{http_code} %{time_total}s' 'localhost:3000/pt/plugin/claude-plugins-official/'$(curl -sf localhost:3000/api/catalog | node -e 'const i=JSON.parse(require("fs").readFileSync(0)).itens.filter(x=>x.marketplace?.nome==="claude-plugins-official");console.log(encodeURIComponent(i[i.length-1].nome))'))"
+          grep -iE 'error|warn' /tmp/s.log | head -20 || true
