@@ -72,5 +72,231 @@
     "repo": "lackeyjb/playwright-skill",
     "ref": "main",
     "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "anthropics/claude-plugins-community",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "anthropics/claude-code",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "anthropics/knowledge-work-plugins",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "anthropics/financial-services",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "anthropics/life-sciences",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "anthropics/life-sciences",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "anthropics/healthcare",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "obra/superpowers-marketplace",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "mattpocock/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "affaan-m/everything-claude-code",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "daymade/claude-code-skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "daymade/claude-code-skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "secondsky/claude-skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "secondsky/claude-skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "alirezarezvani/claude-skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "Mindrally/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "vercel-labs/agent-skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "huggingface/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "microsoft/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "microsoft/skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "cloudflare/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "supabase/agent-skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "supabase/agent-skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "composio-community/awesome-claude-plugins",
+    "ref": "master",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "ComposioHQ/awesome-claude-skills",
+    "ref": "master",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "obie/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "obie/skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "oaustegard/claude-skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "oaustegard/claude-skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "google-labs-code/stitch-skills",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "stripe/ai",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "stripe/ai",
+    "ref": "main",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "marketplace",
+    "repo": "getsentry/skills",
+    "ref": "main",
+    "path": ".claude-plugin/marketplace.json",
+    "obrigatoria": false
+  },
+  {
+    "tipo": "skills-repo",
+    "repo": "openai/skills",
+    "ref": "main",
+    "obrigatoria": false
   }
 ]
