@@ -25,6 +25,8 @@ export function enxugar(c: CatalogIndex): CatalogIndex {
     itens: c.itens.map(
       (i): Item => ({
         ...i,
+        id: "", // rebuilt by restaurar(): plugin "<nome>@<marketplace>", skill "<nome>@<repo>"
+        titulo: i.titulo === i.nome ? "" : i.titulo,
         descricao: curta(i.descricao),
         origem: { tipo: "", url: null, sha: null },
         homepage: null,
@@ -42,4 +44,13 @@ export function enxugar(c: CatalogIndex): CatalogIndex {
       }),
     ),
   };
+}
+
+// Browser side of enxugar(): fills back the fields left empty to save bytes.
+export function restaurar(c: CatalogIndex): CatalogIndex {
+  for (const i of c.itens) {
+    if (!i.id) i.id = `${i.nome}@${i.tipo === "plugin" ? i.marketplace?.nome : i.repositorio}`;
+    if (!i.titulo) i.titulo = i.nome;
+  }
+  return c;
 }

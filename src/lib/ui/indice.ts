@@ -2,13 +2,14 @@
 // The browser loads the list once (GET /api/lista: the index without detail-only fields,
 // prerendered) to search and filter without the server (spec D4, F2.1). One request per page load.
 import type { CatalogIndex } from "@/lib/catalog";
+import { restaurar } from "@/lib/catalog/lista";
 
 let pedido: Promise<CatalogIndex> | null = null;
 
 export function carregarIndice(): Promise<CatalogIndex> {
   pedido ??= fetch("/api/lista").then((r) => {
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.json();
+    return r.json().then(restaurar);
   });
   pedido.catch(() => (pedido = null)); // "Tentar de novo" fetches again
   return pedido;
