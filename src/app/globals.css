@@ -420,3 +420,43 @@
     animation: var(--animate-panel-slide);
   }
 }
+
+/* Fundo sem WebGPU (Brilhos, em components/Background.tsx): três brilhos nas cores da marca, escuros e discretos,
+   que se movem devagar. Só CSS: transform e opacity, sem filtro, leve em celular. */
+:root { --fundo-forca: 0.14; }
+@media (prefers-color-scheme: dark) { :root { --fundo-forca: 0.34; } }
+.fundo {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--background);
+}
+.fundo span {
+  position: absolute;
+  width: 75vmax;
+  height: 75vmax;
+  border-radius: 50%;
+  opacity: var(--fundo-forca);
+  will-change: transform;
+  animation: fundo-deriva 50s ease-in-out infinite alternate;
+}
+.fundo span:nth-child(1) { left: -25vmax; top: -30vmax; background: radial-gradient(circle, var(--brand-anil) 0%, transparent 65%); }
+.fundo span:nth-child(2) { right: -30vmax; top: 15vh; background: radial-gradient(circle, var(--brand-ciano) 0%, transparent 65%); animation-duration: 64s; animation-delay: -22s; }
+.fundo span:nth-child(3) { left: 10vw; bottom: -45vmax; background: radial-gradient(circle, #312e81 0%, transparent 65%); animation-duration: 56s; animation-delay: -38s; }
+/* Escurece as bordas para o centro (onde fica o conteúdo) ficar limpo. */
+.fundo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, transparent 35%, color-mix(in oklab, var(--background) 75%, transparent) 100%);
+}
+@keyframes fundo-deriva {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(7vw, 5vh, 0) scale(1.08); }
+  100% { transform: translate3d(-5vw, 9vh, 0) scale(0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fundo span { animation: none; }
+}

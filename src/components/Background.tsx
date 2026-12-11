@@ -13,34 +13,50 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+// React Bits AeroShards (WebGPU) behind the page.
+// The fixed layer is this wrapper: AeroShards' own root is `relative h-full w-full`, and giving it
+// `fixed inset-0` as well let `relative` win, so the background had zero height and never showed.
+// Browsers without WebGPU (Firefox, older Safari, many phones) get the CSS glows instead (.fundo).
 export function Background() {
   const [isDark, setIsDark] = useState(getInitialIsDark);
   const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion);
-  const [webglAvailable, setWebglAvailable] = useState(true);
+  const [gpu, setGpu] = useState(true);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handler = (e: MediaQueryListEvent) => setIsDark(e.matches);
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
+    if (!('gpu' in navigator)) setGpu(false);
+    // AeroShards reports failures while starting, but not a GPU device lost afterwards (driver
+    // reset, tab in the background on a phone): the canvas would stay empty. Fall back then too.
+    const perdeu = (motivo: unknown) => {
+      const texto = motivo instanceof Error ? motivo.message : String(motivo ?? '');
+      if (/GPU device was lost|external Instance reference/i.test(texto)) setGpu(false);
+    };
+    const erro = (ev: ErrorEvent) => perdeu(ev.error ?? ev.message);
+    const rejeicao = (ev: PromiseRejectionEvent) => perdeu(ev.reason);
+    window.addEventListener('error', erro);
+    window.addEventListener('unhandledrejection', rejeicao);
+    const escuro = window.matchMedia('(prefers-color-scheme: dark)');
+    const movimento = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const e = (ev: MediaQueryListEvent) => setIsDark(ev.matches);
+    const m = (ev: MediaQueryListEvent) => setReducedMotion(ev.matches);
+    escuro.addEventListener('change', e);
+    movimento.addEventListener('change', m);
+    return () => {
+      window.removeEventListener('error', erro);
+      window.removeEventListener('unhandledrejection', rejeicao);
+      escuro.removeEventListener('change', e);
+      movimento.removeEventListener('change', m);
+    };
   }, []);
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
-  }, []);
+  if (!gpu) return <Brilhos />;
 
-  // Brand colors: indigo (#4338ca) and cyan (#0e7490)
-  // Dark mode: deeper indigo/purple shards with cyan accent
-  // Light mode: softer indigo shards with cyan accent
-  const shardColor = isDark ? '#5b4ad9' : '#4338ca';
-  const accentColor = isDark ? '#22d3ee' : '#0e7490';
+  // Brand colours, kept deep and dim so the shards stay in the background:
+  // anil #4338ca → indigo 800/900, ciano #0e7490 → cyan 800/900.
+  const shardColor = isDark ? '#312e81' : '#3730a3';
+  const accentColor = isDark ? '#155e75' : '#0e7490';
 
   return (
-    <>
-      {/* AeroShards WebGL background - glass shards with brand colors */}
+    <div className="fixed inset-0 -z-10 pointer-events-none opacity-70" aria-hidden="true">
       <AeroShards
         shardColor={shardColor}
         accentColor={accentColor}
@@ -48,39 +64,39 @@ export function Background() {
         lightMode={!isDark}
         placement="full"
         material="glass"
-        count={1200}
-        shardSize={1}
-        spread={1}
+        count={700}
+        shardSize={0.9}
+        spread={1.1}
         twist={1}
         billow={1}
-        speed={reducedMotion ? 0 : 0.7}
+        speed={reducedMotion ? 0 : 0.4}
         scale={1.1}
-        depthOfField={0.7}
-        glow={0.35}
-        grain={reducedMotion ? 0 : 0.04}
-        vignette={0.25}
+        depthOfField={0.8}
+        glow={0.12}
+        grain={reducedMotion ? 0 : 0.03}
+        vignette={0.55}
         intro={!reducedMotion}
         mouseInteraction={!reducedMotion}
-        mouseStrength={0.5}
+        mouseStrength={0.3}
         markers="none"
-        pulseOnClick={!reducedMotion}
-        holdToGather={!reducedMotion}
-        parallax={reducedMotion ? 0 : 0.3}
+        pulseOnClick={false}
+        holdToGather={false}
+        parallax={reducedMotion ? 0 : 0.2}
         paused={reducedMotion}
-        dpr={2}
-        className="fixed inset-0 -z-10 pointer-events-none"
-        aria-hidden="true"
-        onError={() => setWebglAvailable(false)}
+        dpr={1.5}
+        onError={() => setGpu(false)}
       />
-      {/* CSS fallback gradient when WebGPU/WebGL is not available */}
-      {!webglAvailable && (
-        <div
-          className="fixed inset-0 -z-10 pointer-events-none bg-[linear-gradient(135deg,#1e1b4b_0%_,#312e81_40%_,#1e3a8a_70%_,#0f172a_100%)] dark:bg-[linear-gradient(135deg,#0f172a_0%_,#1e1b4b_40%_,#312e81_70%_,#0f172a_100%)]"
-          aria-hidden="true"
-        />
-      )}
-      {/* Subtle vignette overlay for depth */}
-      <div className="fixed inset-0 -z-10 pointer-events-none bg-gradient-to-b from-transparent via-transparent to-background/40" aria-hidden="true" />
-    </>
+    </div>
+  );
+}
+
+// Fallback without WebGPU: three slow glows in the brand colours, CSS only (globals.css .fundo).
+function Brilhos() {
+  return (
+    <div className="fundo" aria-hidden="true">
+      <span />
+      <span />
+      <span />
+    </div>
   );
 }
