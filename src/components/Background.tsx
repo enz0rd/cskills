@@ -24,6 +24,16 @@ export function Background() {
 
   useEffect(() => {
     if (!('gpu' in navigator)) setGpu(false);
+    // AeroShards reports failures while starting, but not a GPU device lost afterwards (driver
+    // reset, tab in the background on a phone): the canvas would stay empty. Fall back then too.
+    const perdeu = (motivo: unknown) => {
+      const texto = motivo instanceof Error ? motivo.message : String(motivo ?? '');
+      if (/GPU device was lost|external Instance reference/i.test(texto)) setGpu(false);
+    };
+    const erro = (ev: ErrorEvent) => perdeu(ev.error ?? ev.message);
+    const rejeicao = (ev: PromiseRejectionEvent) => perdeu(ev.reason);
+    window.addEventListener('error', erro);
+    window.addEventListener('unhandledrejection', rejeicao);
     const escuro = window.matchMedia('(prefers-color-scheme: dark)');
     const movimento = window.matchMedia('(prefers-reduced-motion: reduce)');
     const e = (ev: MediaQueryListEvent) => setIsDark(ev.matches);
@@ -31,6 +41,8 @@ export function Background() {
     escuro.addEventListener('change', e);
     movimento.addEventListener('change', m);
     return () => {
+      window.removeEventListener('error', erro);
+      window.removeEventListener('unhandledrejection', rejeicao);
       escuro.removeEventListener('change', e);
       movimento.removeEventListener('change', m);
     };
