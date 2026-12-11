@@ -421,7 +421,7 @@
   }
 }
 
-/* Fundo animado (components/Background.tsx): três brilhos nas cores da marca, escuros e discretos,
+/* Fundo sem WebGPU (Brilhos, em components/Background.tsx): três brilhos nas cores da marca, escuros e discretos,
    que se movem devagar. Só CSS: transform e opacity, sem filtro, leve em celular. */
 :root { --fundo-forca: 0.14; }
 @media (prefers-color-scheme: dark) { :root { --fundo-forca: 0.34; } }

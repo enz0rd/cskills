@@ -33,7 +33,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
   return (
     <html lang={htmlLang(locale)} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col relative">
-        {/* Animated background (CSS only) */}
+        {/* React Bits AeroShards animated background (CSS glows without WebGPU) */}
         <Background />
         <NextIntlClientProvider>
           <SiteHeader />
