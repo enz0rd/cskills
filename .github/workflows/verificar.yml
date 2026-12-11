@@ -1,0 +1,44 @@
+name: verificar
+on:
+  push:
+    branches: [mais-fontes-verifica]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: time npm run build
+      - run: |
+          npx next start -p 3000 > /tmp/s.log 2>&1 &
+          sleep 8
+          cat > /tmp/checar.mjs <<'JS'
+          import { gzipSync } from "node:zlib";
+          const B = "http://localhost:3000";
+          const get = async (p) => { const t = Date.now(); const r = await fetch(B + p); const b = Buffer.from(await r.arrayBuffer()); return { s: r.status, b, ms: Date.now() - t }; };
+          const lista = await get("/api/lista");
+          console.log("RESULTADO lista", lista.s, "bytes", lista.b.length, "gzip", gzipSync(lista.b, { level: 9 }).length);
+          const cat = JSON.parse((await get("/api/catalog")).b);
+          console.log("RESULTADO catalog itens", cat.itens.length);
+          const o = { oficial: 0, curada: 1, descoberta: 2 };
+          const ord = (t) => cat.itens.filter((i) => i.tipo === t).sort((a, b) => o[a.fonteTier] - o[b.fonteTier] || (b.seguranca.nota ?? -1) - (a.seguranca.nota ?? -1) || a.id.localeCompare(b.id));
+          const p = ord("plugin")[1500], s = ord("skill")[900];
+          for (const [nome, url] of [["plugin", `/pt/plugin/${encodeURIComponent(p.marketplace.nome)}/${encodeURIComponent(p.nome)}`], ["skill", `/pt/skill/${s.repositorio}/${encodeURIComponent(s.nome)}`], ["inexistente", "/pt/plugin/x/nao-existe"]]) {
+            const a = await get(url), b = await get(url);
+            const titulo = /<title>([^<]*)/.exec(a.b.toString())?.[1];
+            console.log("RESULTADO nao-prerenderizado", nome, url, a.s, a.ms + "ms", "2a", b.s, b.ms + "ms", titulo);
+          }
+          for (const u of ["/pt", "/en", "/pt/sobre", "/pt/metodologia"]) { const r = await get(u); console.log("RESULTADO", u, r.s, r.b.length); }
+          JS
+          node /tmp/checar.mjs
+          grep -iE 'error|warn' /tmp/s.log | head -20 || true
