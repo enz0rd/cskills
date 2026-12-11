@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
-import { getCatalog } from "@/lib/catalog";
+import { getResumo } from "@/lib/catalog";
 import { FocarAoAbrir } from "@/components/detalhe";
 import { SeloNota } from "@/components/nota";
 import { wrap } from "@/components/site";
@@ -22,7 +22,7 @@ const h2 = "mt-10 mb-2 text-xl font-bold";
 const lista = "mt-2 list-disc space-y-1.5 pl-5";
 
 export default async function Metodologia() {
-  const [{ comToken }, locale, t] = await Promise.all([getCatalog(), getLocale(), getTranslations("metodologia")]);
+  const [{ comToken }, locale, t] = await Promise.all([getResumo(), getLocale(), getTranslations("metodologia")]);
   const naoAvaliado = codigos("info").filter((c) => c.startsWith("nao-avaliado"));
   const info = codigos("info").filter((c) => !c.startsWith("nao-avaliado"));
   return (

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getCatalog } from "@/lib/catalog";
+import { getCatalog, getPlugin } from "@/lib/catalog";
 import { paraPrerender } from "@/lib/catalog/prerender";
 import { alternativas } from "@/lib/ui/alternativas";
-import { acharPlugin, hrefPlugin } from "@/lib/ui/plugin";
+import { hrefPlugin } from "@/lib/ui/plugin";
 import { DetalheItem } from "@/components/item";
 
 type Props = PageProps<"/[locale]/plugin/[marketplace]/[nome]">;
@@ -30,10 +30,9 @@ export async function generateStaticParams() {
 
 async function item(params: Props["params"]) {
   const { marketplace, nome } = await params;
-  const c = await getCatalog();
-  const i = acharPlugin(c, decod(marketplace), decod(nome));
-  if (!i) notFound();
-  return { i, c };
+  const d = await getPlugin(decod(marketplace), decod(nome));
+  if (!d) notFound();
+  return d;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -42,6 +41,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function Plugin({ params }: Props) {
-  const { i, c } = await item(params);
-  return <DetalheItem i={i} lidoEm={c.lidoEm} comToken={c.comToken} />;
+  const { i, lidoEm, comToken } = await item(params);
+  return <DetalheItem i={i} lidoEm={lidoEm} comToken={comToken} />;
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
-import { getCatalog, type Fonte } from "@/lib/catalog";
+import { getResumo, type Fonte } from "@/lib/catalog";
 import { REPO_OFICIAL } from "@/lib/catalog/normalize";
 import { FocarAoAbrir } from "@/components/detalhe";
 import { wrap } from "@/components/site";
@@ -18,7 +18,7 @@ const celula = "border-b px-2 py-2.5 align-top";
 const ponto = "inline-flex items-center gap-1.5 text-[13px] font-semibold before:size-2 before:rounded-full before:bg-current";
 
 export default async function Sobre() {
-  const [{ fontes, comToken }, locale, t] = await Promise.all([getCatalog(), getLocale(), getTranslations("sobre")]);
+  const [{ fontes, comToken }, locale, t] = await Promise.all([getResumo(), getLocale(), getTranslations("sobre")]);
   return (
     <section aria-labelledby="titulo-sobre" className={wrap}>
       <div className="max-w-[72ch]">
