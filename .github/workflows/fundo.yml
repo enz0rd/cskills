@@ -36,7 +36,11 @@ jobs:
             p.on("console", (m) => logs.push(m.type() + ": " + m.text()));
             p.on("pageerror", (e) => logs.push("pageerror: " + e.message));
             await p.goto("http://localhost:3000/pt", { waitUntil: "networkidle" });
-            await p.waitForTimeout(6000);
+            const t0 = Date.now();
+            p.on("console", (m) => /lost|Instance|destroy/.test(m.text()) && logs.length < 3 && console.log("T", nome, Date.now() - t0, m.text().slice(0, 120)));
+            await p.waitForTimeout(1500);
+            console.log("FOTO", nome + "-1s", (await p.screenshot({ type: "jpeg", quality: 55, scale: "css" })).toString("base64"));
+            await p.waitForTimeout(4500);
             const info = await p.evaluate(async () => {
               const c = document.querySelector("body > div canvas");
               const r = c?.getBoundingClientRect();
@@ -44,7 +48,7 @@ jobs:
               return { gpu: "gpu" in navigator, adapter: ad, canvas: r ? [r.width, r.height, c.width, c.height] : null, fundoCss: !!document.querySelector(".fundo") };
             });
             console.log("RESULTADO", nome, JSON.stringify(info), logs.filter((l) => !/Download the React DevTools/.test(l)).slice(0, 6).join(" | "));
-            await p.screenshot({ path: `/tmp/fotos/${nome}.png` });
+            console.log("FOTO", nome, (await p.screenshot({ type: "jpeg", quality: 55, scale: "css" })).toString("base64"));
             await b.close();
           }
           JS
