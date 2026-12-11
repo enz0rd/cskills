@@ -20,6 +20,8 @@ jobs:
       - run: |
           ls node_modules/vgpu node_modules/vgpu/dist | head -20
           f=$(node -p 'require.resolve("vgpu")' 2>/dev/null || ls node_modules/vgpu/dist/*.js | head -1); echo "ARQ $f"
+          sed -n 120,230p node_modules/vgpu/dist/kernel.js | sed 's/^/KERNEL /'
+          grep -n "requestAdapter\|requestDevice\|navigator.gpu" -r node_modules/vgpu/dist --include=*.js | grep -v cli/ | sed 's/^/USO /' | cut -c1-200
           for k in "init" "dispose" "requestAdapter" "requestDevice" "destroy()" "onError" "lost"; do echo "== $k"; grep -rn --include=*.js "$k" node_modules/vgpu/dist | grep -v '\.map' | cut -c1-220 | head -12; done
       - run: CSKILLS_SCAN=0 npm run build
       - run: |
@@ -48,6 +50,23 @@ jobs:
             await p.goto("http://localhost:3000/pt", { waitUntil: "networkidle" });
             const t0 = Date.now();
             p.on("console", (m) => /lost|Instance|destroy/.test(m.text()) && logs.length < 3 && console.log("T", nome, Date.now() - t0, m.text().slice(0, 120)));
+            const mini = await p.evaluate(async () => {
+              try {
+                const a = await navigator.gpu.requestAdapter();
+                if (!a) return "sem adaptador";
+                const d = await a.requestDevice();
+                let perdido = null; d.lost.then((i) => (perdido = i.reason + ":" + i.message));
+                const c = document.createElement("canvas"); c.width = c.height = 64;
+                const ctx = c.getContext("webgpu"); ctx.configure({ device: d, format: navigator.gpu.getPreferredCanvasFormat() });
+                const e = d.createCommandEncoder();
+                e.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", clearValue: [1, 0, 0, 1], storeOp: "store" }] }).end();
+                d.queue.submit([e.finish()]);
+                await d.queue.onSubmittedWorkDone();
+                await new Promise((r) => setTimeout(r, 1500));
+                return "ok, perdido=" + perdido + " info=" + JSON.stringify(a.info ? { v: a.info.vendor, a: a.info.architecture, d: a.info.description } : null);
+              } catch (e) { return "erro " + e.message; }
+            });
+            console.log("MINI", nome, mini);
             await p.waitForTimeout(1500);
             console.log("FOTO", nome + "-1s", (await p.screenshot({ type: "jpeg", quality: 55, scale: "css" })).toString("base64"));
             await p.waitForTimeout(4500);
