@@ -86,7 +86,7 @@ test("I18N-03 F8.2 Accept-Language: qualquer pt vai para /pt; outro idioma vai p
 });
 
 test("NF-02 §6/D4 índice do navegador ≤ 300 KB comprimido", async ({ request }) => {
-  const corpo = await (await request.get("/api/catalog")).body();
+  const corpo = await (await request.get("/api/lista")).body();
   expect(gzipSync(corpo).length).toBeLessThanOrEqual(300 * 1024);
 });
 

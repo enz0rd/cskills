@@ -54,7 +54,7 @@ O indexador (`scripts/scan.ts`) é o único código que fala com o GitHub. O sit
 2. O `src/lib/catalog/generated/index.json` gerado no build.
 3. A semente vazia.
 
-`GET /api/catalog` devolve o índice inteiro.
+`GET /api/catalog` devolve o índice inteiro. `GET /api/lista` devolve o índice sem os campos que só a página de detalhe usa (comandos, origem, motivos da nota fora o portão); é o que o navegador baixa para buscar e filtrar.
 
 ### Agenda no GitHub Actions (F6.1)
 

@@ -297,7 +297,7 @@ async function main() {
 
   const dist: Record<string, number> = {};
   for (const i of idx.itens) dist[i.seguranca.nota ?? "não avaliado"] = (dist[i.seguranca.nota ?? "não avaliado"] ?? 0) + 1;
-  console.log(`[scan] ${idx.total} itens (${reusados} reaproveitados); fontes: ${idx.fontes.map((f) => `${f.repo}=${f.estado}`).join(", ")}; ${((Date.now() - inicio) / 1000).toFixed(0)} s`);
+  console.log(`[scan] ${idx.total} itens (${reusados} reaproveitados); fontes: ${idx.fontes.map((f) => `${f.repo}[${f.tipo}]=${f.estado}:${f.total}${f.erro ? ` (${f.erro})` : ""}`).join(", ")}; ${(Buffer.byteLength(JSON.stringify(idx)) / 1e6).toFixed(2)} MB; ${((Date.now() - inicio) / 1000).toFixed(0)} s`);
   console.log(`[scan] notas: ${JSON.stringify(dist)}`);
 }
 

@@ -77,6 +77,8 @@ jobs:
 
   publicar:
     needs: scan
+    # Only main publishes: a test run on another branch must not overwrite the live index.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

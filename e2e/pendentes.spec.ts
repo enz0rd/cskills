@@ -477,7 +477,7 @@ test.describe("Interface", () => {
   test("EST-01 estado carregando o índice", async ({ page }) => {
     let libera!: () => void;
     const pronto = new Promise<void>((r) => (libera = r));
-    await page.route("**/api/catalog", async (route) => {
+    await page.route("**/api/lista", async (route) => {
       await pronto;
       await route.continue();
     });
@@ -489,10 +489,10 @@ test.describe("Interface", () => {
   });
 
   test("EST-02 estado erro ao carregar o índice", async ({ page }) => {
-    await page.route("**/api/catalog", (route) => route.fulfill({ status: 500, body: "erro" }));
+    await page.route("**/api/lista", (route) => route.fulfill({ status: 500, body: "erro" }));
     await page.goto("/pt?q=api");
     await expect(page.getByRole("heading", { name: "Não foi possível carregar a lista" })).toBeVisible();
-    await page.unroute("**/api/catalog");
+    await page.unroute("**/api/lista");
     await page.getByRole("button", { name: "Tentar de novo" }).click();
     await expect(titulos(page).first()).toBeVisible();
   });

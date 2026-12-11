@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { useLocale, useTranslations } from "next-intl";
-import { getCatalog } from "@/lib/catalog";
+import { getResumo } from "@/lib/catalog";
 import { L } from "@/i18n/routing";
 import { formatarData } from "@/lib/ui/plugin";
 import { Busca, CampoBusca } from "./busca";
@@ -46,7 +46,7 @@ export function SiteHeader() {
 const linkRodape = "inline-flex min-h-11 min-w-11 items-center justify-center px-1";
 
 export async function SiteFooter() {
-  const [{ geradoEm, lidoEm }, locale, t] = await Promise.all([getCatalog(), getLocale(), getTranslations("site")]);
+  const [{ geradoEm, lidoEm }, locale, t] = await Promise.all([getResumo(), getLocale(), getTranslations("site")]);
   const data = geradoEm ?? lidoEm; // F6.2: when the indexer ran
   return (
     <footer className="border-t py-5 text-[13px] text-muted-foreground">

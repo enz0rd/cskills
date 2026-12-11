@@ -32,7 +32,7 @@ export const textoContagem = (n: number, locale = "pt") =>
 
 // Open the list and wait until the browser has the index (search works from then on).
 export async function abrirLista(page: Page, url = "/pt") {
-  const carregou = page.waitForResponse("**/api/catalog");
+  const carregou = page.waitForResponse("**/api/lista");
   await page.goto(url);
   await carregou;
 }

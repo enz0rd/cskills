@@ -11,7 +11,7 @@ import { alternativas } from "@/lib/ui/alternativas";
 export const generateMetadata = () => ({ alternates: alternativas("/") });
 
 // Static: the first batch of the default view (score ≥ 1, best first, spec F1.2/F3.2) and the
-// category counts are in the HTML (fast first paint). The browser then loads /api/catalog to
+// category counts are in the HTML (fast first paint). The browser then loads /api/lista to
 // search, filter and show more (spec D4), with the same filtrar().
 export default async function Home() {
   const [c, locale] = await Promise.all([getCatalog(), getLocale()]);
