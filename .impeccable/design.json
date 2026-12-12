@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T00:00:00Z",
+  "title": "Design System: cskills",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Lente Violet", "canonical": "#8b74ff", "tonalRamp": ["#1e1640", "#2f2366", "#43348f", "#5536e8", "#6f55f5", "#8b74ff", "#b9acff", "#e4deff"] },
+      "highlight": { "role": "primary", "displayName": "Pale Violet", "canonical": "#b9acff" },
+      "ground": { "role": "neutral", "displayName": "Night Ground", "canonical": "#0b0d12", "tonalRamp": ["#07080c", "#0b0d12", "#141824", "#1a1f2e", "#232838", "#5e6680", "#9aa0b4", "#e6e8ee"] },
+      "surface": { "role": "neutral", "displayName": "Raised Slate", "canonical": "#141824" },
+      "surface-sunken": { "role": "neutral", "displayName": "Sunken Slate", "canonical": "#1a1f2e" },
+      "hairline": { "role": "neutral", "displayName": "Hairline", "canonical": "#232838" },
+      "field-stroke": { "role": "neutral", "displayName": "Field Stroke", "canonical": "#5e6680" },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#e6e8ee" },
+      "ink-muted": { "role": "neutral", "displayName": "Muted Ink", "canonical": "#9aa0b4" },
+      "code-ground": { "role": "neutral", "displayName": "Terminal Black", "canonical": "#07080c" },
+      "score-5-bd": { "role": "tertiary", "displayName": "Score 5 Green", "canonical": "#22c55e" },
+      "score-4-bd": { "role": "tertiary", "displayName": "Score 4 Lime", "canonical": "#84cc16" },
+      "warn-bd": { "role": "tertiary", "displayName": "Score 2-3 Amber", "canonical": "#f59e0b" },
+      "high-bd": { "role": "tertiary", "displayName": "Score 1 Orange", "canonical": "#f97316" },
+      "bad-bd": { "role": "tertiary", "displayName": "Score 0 Red", "canonical": "#ef4444" },
+      "none-bd": { "role": "tertiary", "displayName": "Not Rated Grey", "canonical": "#7c839a" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Home h1 only; 32px mobile, 48px desktop." },
+      "headline": { "displayName": "Headline", "purpose": "Item name on the item page; 32px mobile, 40px desktop." },
+      "title": { "displayName": "Title", "purpose": "Section headings on the item page." },
+      "card-title": { "displayName": "Card Title", "purpose": "Item names in the grid." },
+      "body": { "displayName": "Body", "purpose": "Descriptions and signals, max 68ch." },
+      "meta": { "displayName": "Meta", "purpose": "Repo, tier, counts, badges, footer." },
+      "label": { "displayName": "Type Label", "purpose": "Uppercase plugin/skill marker." },
+      "score-figure": { "displayName": "Score Figure", "purpose": "Big number in the score panel." },
+      "command": { "displayName": "Command", "purpose": "Install commands, paths and file:line links only." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7)", "purpose": "Hero search, install panel, card hover (dark)." },
+      { "name": "card-light", "value": "0 1px 2px rgb(15 18 34 / 0.06), 0 8px 24px -12px rgb(15 18 34 / 0.18)", "purpose": "Same roles, light theme." },
+      { "name": "glow", "value": "radial-gradient(60rem 28rem at 50% -8rem, rgb(139 116 255 / 0.14), transparent 70%)", "purpose": "The one static page atmosphere, behind the hero." }
+    ],
+    "motion": [
+      { "name": "state", "value": "150ms ease", "purpose": "Colour and border changes on links, chips, buttons, inputs." },
+      { "name": "card-lift", "value": "200ms ease-out, translateY(-1px)", "purpose": "Card hover; rise removed under prefers-reduced-motion." },
+      { "name": "shimmer", "value": "1.5s ease-in-out infinite", "purpose": "Skeleton loading, only with no-preference for reduced motion." }
+    ],
+    "breakpoints": [
+      { "name": "xs", "value": "480px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "header-search", "value": "720px" },
+      { "name": "nav", "value": "900px" },
+      { "name": "item-two-col", "value": "960px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action and copy button.",
+      "html": "<button class=\"ds-btn-primary\">Copiar</button>",
+      "css": ".ds-btn-primary { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 16px; border:1px solid #8b74ff; border-radius:11px; background:#8b74ff; color:#0b0d12; font:600 15px/1 Archivo, system-ui, sans-serif; cursor:pointer; transition:filter 150ms; } .ds-btn-primary:hover { filter:brightness(1.1); } .ds-btn-primary:focus-visible { outline:2px solid #8b74ff; outline-offset:2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions such as the mobile Filtros toggle.",
+      "html": "<button class=\"ds-btn-outline\">Filtros</button>",
+      "css": ".ds-btn-outline { display:inline-flex; align-items:center; min-height:44px; padding:10px 16px; border:1px solid #232838; border-radius:11px; background:#141824; color:#e6e8ee; font:600 15px/1 Archivo, system-ui, sans-serif; cursor:pointer; transition:background-color 150ms, border-color 150ms; } .ds-btn-outline:hover { background:#1a1f2e; border-color:#5e6680; } .ds-btn-outline:focus-visible { outline:2px solid #8b74ff; outline-offset:2px; }"
+    },
+    {
+      "name": "Hero Search",
+      "kind": "input",
+      "refersTo": "search-hero",
+      "description": "Large task search with the slash hint.",
+      "html": "<div class=\"ds-search\"><input class=\"ds-search-input\" type=\"search\" placeholder=\"Que tarefa você quer automatizar?\"><kbd class=\"ds-search-kbd\">/</kbd></div>",
+      "css": ".ds-search { position:relative; max-width:640px; } .ds-search-input { width:100%; min-height:56px; padding:0 56px 0 20px; border:1px solid #5e6680; border-radius:14px; background:#141824; color:#e6e8ee; font:400 18px Archivo, system-ui, sans-serif; box-shadow:0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7); transition:border-color 150ms, box-shadow 150ms; } .ds-search-input::placeholder { color:#9aa0b4; } .ds-search-input:focus { outline:none; border-color:#8b74ff; box-shadow:0 0 0 4px rgb(139 116 255 / 0.2); } .ds-search-kbd { position:absolute; right:12px; top:50%; transform:translateY(-50%); padding:4px 7px; border:1px solid #232838; border-radius:8px; background:#1a1f2e; color:#9aa0b4; font:12px/1 'JetBrains Mono', monospace; }"
+    },
+    {
+      "name": "Category Chip",
+      "kind": "chip",
+      "refersTo": "chip-category",
+      "description": "Toggle filter with count; active state is violet.",
+      "html": "<button class=\"ds-chip\" aria-pressed=\"true\">Todas <span class=\"ds-chip-n\">4607</span></button> <button class=\"ds-chip\" aria-pressed=\"false\">Segurança <span class=\"ds-chip-n\">410</span></button>",
+      "css": ".ds-chip { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border:1px solid #232838; border-radius:9999px; background:#141824; color:#e6e8ee; font:400 14px Archivo, system-ui, sans-serif; cursor:pointer; transition:border-color 150ms; } .ds-chip:hover { border-color:#5e6680; } .ds-chip[aria-pressed=true] { background:#8b74ff; border-color:#8b74ff; color:#0b0d12; } .ds-chip-n { font-size:12px; color:#9aa0b4; font-variant-numeric:tabular-nums; } .ds-chip[aria-pressed=true] .ds-chip-n { color:inherit; opacity:.8; } .ds-chip:focus-visible { outline:2px solid #8b74ff; outline-offset:2px; }"
+    },
+    {
+      "name": "Score Badge",
+      "kind": "custom",
+      "refersTo": "score-badge-5",
+      "description": "Score pill: shield glyph, n/5 and label; never colour alone.",
+      "html": "<span class=\"ds-score ds-score-5\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\"><path d=\"M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z\"/><path d=\"m8.5 12 2.5 2.5 4.5-5\"/></svg><b>5/5</b> Sem alertas</span> <span class=\"ds-score ds-score-4\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\"><path d=\"M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z\"/><path d=\"m8.5 12 2.5 2.5 4.5-5\"/></svg><b>4/5</b> Risco baixo</span> <span class=\"ds-score ds-score-none\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" width=\"16\" height=\"16\"><path d=\"M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z\" stroke-dasharray=\"3 2.5\"/><path d=\"M10 9.5a2 2 0 1 1 2.5 2c-.4.2-.5.5-.5 1V13M12 16h.01\"/></svg>Não avaliado</span>",
+      "css": ".ds-score { display:inline-flex; align-items:center; gap:6px; padding:2px 10px 2px 6px; border:1px solid; border-radius:9999px; font:400 13px/1.375 Archivo, system-ui, sans-serif; white-space:nowrap; } .ds-score b { font-weight:700; font-variant-numeric:tabular-nums; } .ds-score-5 { background:#052e16; color:#86efac; border-color:#22c55e; } .ds-score-4 { background:#1a2e05; color:#d9f99d; border-color:#84cc16; } .ds-score-none { background:#1a1f2e; color:#c9cde0; border-color:#7c839a; border-style:dashed; }"
+    },
+    {
+      "name": "Item Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Grid card; flat at rest, lifts on hover.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-head\"><h2 class=\"ds-card-title\">16minds</h2><span class=\"ds-card-type\">Plugin</span></div><p class=\"ds-card-repo\">yukurash/16minds-plugin</p><p class=\"ds-card-desc\">16-minds summons agents modeled on 16 distinct personality types.</p><div class=\"ds-card-foot\"><span class=\"ds-tag\">Monitoramento</span><span class=\"ds-card-tier\">Curada</span></div></article>",
+      "css": ".ds-card { max-width:360px; padding:20px; border:1px solid #232838; border-radius:18px; background:#141824; color:#e6e8ee; font-family:Archivo, system-ui, sans-serif; transition:border-color 200ms ease-out, box-shadow 200ms ease-out, transform 200ms ease-out; } .ds-card:hover { transform:translateY(-1px); border-color:rgb(94 102 128 / .7); box-shadow:0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7); } .ds-card-head { display:flex; justify-content:space-between; gap:12px; } .ds-card-title { margin:0; font-size:17px; font-weight:600; letter-spacing:-0.01em; } .ds-card-type { margin-top:4px; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:#9aa0b4; } .ds-card-repo { margin:2px 0 0; font-size:13px; color:#9aa0b4; } .ds-card-desc { margin:10px 0 0; font-size:14px; line-height:1.625; color:#9aa0b4; } .ds-card-foot { display:flex; align-items:center; gap:10px; margin-top:16px; padding-top:14px; border-top:1px solid #232838; font-size:13px; } .ds-tag { padding:2px 8px; border-radius:9999px; background:#1a1f2e; color:#c9cde0; font-size:12px; font-weight:500; } .ds-card-tier { margin-left:auto; color:#9aa0b4; }"
+    },
+    {
+      "name": "Command Block",
+      "kind": "custom",
+      "refersTo": "command-block",
+      "description": "Install command with copy button; always terminal black.",
+      "html": "<div class=\"ds-cmd\"><pre class=\"ds-cmd-pre\"><code>/plugin install 16minds@yukurash</code></pre><button class=\"ds-cmd-btn\">Copiar</button></div>",
+      "css": ".ds-cmd { display:flex; overflow:hidden; border:1px solid #232838; border-radius:11px; background:#07080c; color:#e6e8ee; } .ds-cmd-pre { flex:1; min-width:0; margin:0; padding:12px 14px; font:14px/1.5 'JetBrains Mono', ui-monospace, monospace; white-space:pre-wrap; overflow-wrap:anywhere; } .ds-cmd-btn { margin:6px; min-height:44px; min-width:96px; padding:0 16px; border:0; border-radius:8px; background:#8b74ff; color:#0b0d12; font:600 14px Archivo, system-ui, sans-serif; cursor:pointer; transition:filter 150ms; } .ds-cmd-btn:hover { filter:brightness(1.1); } .ds-cmd-btn:focus-visible { outline:2px solid #8b74ff; outline-offset:2px; }"
+    },
+    {
+      "name": "Header Navigation",
+      "kind": "nav",
+      "refersTo": "nav",
+      "description": "Sticky blurred header with logo, unofficial marker, muted links, PT/EN switch.",
+      "html": "<header class=\"ds-nav\"><span class=\"ds-nav-logo\">cskills</span><span class=\"ds-nav-pill\">não oficial</span><nav class=\"ds-nav-links\"><a href=\"#\">Metodologia</a><a href=\"#\">Sobre</a></nav></header>",
+      "css": ".ds-nav { display:flex; align-items:center; gap:12px; min-height:64px; padding:0 24px; border-bottom:1px solid #232838; background:rgb(11 13 18 / .85); backdrop-filter:blur(12px); font-family:Archivo, system-ui, sans-serif; color:#e6e8ee; } .ds-nav-logo { font-weight:700; font-size:20px; } .ds-nav-pill { padding:2px 8px; border:1px solid #232838; border-radius:9999px; font-size:11px; font-weight:600; color:#9aa0b4; } .ds-nav-links { margin-left:auto; display:flex; } .ds-nav-links a { display:inline-flex; align-items:center; min-height:44px; padding:0 8px; font-size:14px; color:#9aa0b4; text-decoration:none; transition:color 150ms; } .ds-nav-links a:hover { color:#e6e8ee; } .ds-nav-links a:focus-visible { outline:2px solid #8b74ff; outline-offset:2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Catalog",
+    "overview": "A calm, near-black catalog in the category standard, finished to the Vercel Templates / Raycast Store bar. Search by task leads; everything else is quiet neutral layers and hairlines so the security score is the only loud thing on the page. Dark is the primary rendition; the theme follows prefers-color-scheme and the light theme mirrors the same roles with its own values.\n\nDensity is medium: a centered hero (title, one-line lede with the live count, a large search, task suggestions), a slim filter toolbar, then a responsive card grid. The item page puts the install steps first, then the score panel with its file-and-line signals, with a metadata sheet in a 21rem side column. Distinction comes from finish and the score system, not from effects: there is one static radial glow above the search and no other atmosphere.",
+    "keyCharacteristics": [
+      "Blue-tinted near-black ground with one raised surface and 1px hairlines.",
+      "One violet accent, reserved for primary action, active filter, focus, selection and links.",
+      "Score bands are the only other hues, always paired with number, label and shield icon.",
+      "One workhorse sans (Archivo); JetBrains Mono only for commands, paths and file references.",
+      "Generous rounding (8 to 18px, pills for chips and badges); flat at rest, lift on hover."
+    ],
+    "rules": [
+      { "name": "The One Voice Rule", "body": "Violet is the only non-score hue in the interface. Nothing decorative is violet.", "section": "colors" },
+      { "name": "The Never Colour Alone Rule", "body": "Every score shows its number (5/5), its label and a shield glyph; not-rated adds a dashed stroke and \"?\". Colour is a redundant channel, never the only one.", "section": "colors" },
+      { "name": "The Two Greens Rule", "body": "Scores 5 and 4 must stay distinguishable: green for 5, lime for 4, never the same band.", "section": "colors" },
+      { "name": "The Mono Means Copyable Rule", "body": "JetBrains Mono is reserved for commands, paths, commits and file references. Never for headings or decoration.", "section": "typography" },
+      { "name": "The Tabular Numbers Rule", "body": "Counts, scores and dates use tabular figures.", "section": "typography" },
+      { "name": "The Flat-At-Rest Rule", "body": "Cards gain shadow, a stronger border and a 1px rise only on hover; reduced motion drops the rise.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep violet for action, active filter, focus, selection and links only.",
+      "Do pair every score colour with its number, label and shield glyph; dash the \"not rated\" state.",
+      "Do keep scores 5 (green) and 4 (lime) visually distinct.",
+      "Do use JetBrains Mono only for commands, paths and file references.",
+      "Do keep surfaces flat at rest and lift only on hover, respecting reduced motion.",
+      "Do keep targets at least 44px and filters reachable by keyboard with the visible violet focus outline."
+    ],
+    "donts": [
+      "Don't add animated backgrounds, neon glows, sparkles or gradient text; the one static radial glow is the only atmosphere.",
+      "Don't introduce a second accent hue outside the score bands.",
+      "Don't show \"not rated\" as 0 or 5, or colour it as good or bad.",
+      "Don't use a score colour for anything that is not a score or a signal."
+    ]
+  }
+}

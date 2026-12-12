@@ -10,11 +10,8 @@ import { formatarData, formatarDia } from "@/lib/ui/plugin";
 import { SAUDE_SO_COM_TOKEN } from "@/lib/seguranca/rubrica";
 import { cn } from "@/lib/utils";
 import { Comando, FocarAoAbrir, Voltar } from "./detalhe";
-import { btnContorno, btnPrimario, Etiqueta, Fonte } from "./lista";
+import { Etiqueta, Fonte } from "./lista";
 import { CORES, coresNota, Escudo } from "./nota";
-import Magnet from "./Magnet";
-import StarBorder from "./StarBorder";
-import ClickSpark from "./ClickSpark";
 
 type Props = { i: Item; lidoEm: string; comToken: boolean };
 
@@ -33,7 +30,7 @@ export function linksDeOrigem(i: Item) {
 }
 
 export async function DetalheItem({ i, lidoEm, comToken }: Props) {
-  const [t, tt, locale] = await Promise.all([getTranslations("detalhe"), getTranslations(), getLocale()]);
+  const [t, tt, tn, locale] = await Promise.all([getTranslations("detalhe"), getTranslations(), getTranslations("nota"), getLocale()]);
   const s = i.seguranca;
   const { origem, ramo } = linksDeOrigem(i);
   const sha = commitCurto(s.commit);
@@ -51,33 +48,45 @@ export async function DetalheItem({ i, lidoEm, comToken }: Props) {
         ? [t("passoMarketplace"), t("passoPlugin")]
         : i.instalar.map(() => t("passoPlugin"));
 
+  const naoVerificada = !comToken && s.motivos.some((m) => m.codigo === "saude-nao-verificada");
+  const linkLateral = "inline-flex min-h-11 items-center justify-between gap-2 rounded-md border bg-card px-3.5 text-sm font-medium no-underline transition-colors duration-150 hover:border-input";
+
   return (
-    <article className="mx-auto w-full max-w-[1200px] px-4 sm:px-6 animate-fade-in-up">
+    <article className="mx-auto w-full max-w-[1200px] px-4 pt-6 sm:px-6">
       <FocarAoAbrir id="titulo-item" />
       <Voltar />
-      <div className="grid gap-x-12 gap-y-2 min-[960px]:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mt-4 grid gap-x-12 gap-y-8 min-[960px]:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="min-w-0">
-          <header className="animate-fade-in-up" style={{ animationDelay: '50ms' }}>
-            <p className="mt-4 mb-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
-              <span className="text-xs font-semibold tracking-wider uppercase">{tt(`tipo.${i.tipo}`)}</span>
+          <header>
+            <p className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
+              <span className="text-[11px] font-semibold tracking-wider uppercase">{tt(`tipo.${i.tipo}`)}</span>
               <Etiqueta categoria={i.categoria} />
-              <a href={sugerirCategoria(i)} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
-                {t("sugerirCategoria")}
-              </a>
               <Fonte tier={i.fonteTier} repositorio={i.repositorio} />
             </p>
-            <h1 id="titulo-item" tabIndex={-1} className="text-[clamp(28px,6vw,40px)] leading-tight font-bold wrap-anywhere outline-none">
+            <h1 id="titulo-item" tabIndex={-1} className="text-[32px] leading-tight font-bold tracking-[-0.02em] wrap-anywhere outline-none sm:text-[40px]">
               {i.titulo}
             </h1>
-            {i.autor && <p className="mt-1.5 text-muted-foreground">{t("por", { autor: i.autor })}</p>}
+            {i.autor && <p className="mt-1 text-muted-foreground">{t("por", { autor: i.autor })}</p>}
           </header>
-          {i.descricao && <p className="mt-5 max-w-[68ch] text-[17px] animate-fade-in-up" style={{ animationDelay: '100ms' }}>{i.descricao}</p>}
 
-          <PainelSeguranca i={i} comToken={comToken} />
+          {/* Risk before install: the score in one line, its reasons further down (critique F4, F9). */}
+          <a
+            href="#seguranca"
+            className={cn("mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-3 no-underline transition-[filter] duration-150 hover:brightness-110", coresNota(s.nota))}
+          >
+            <Escudo f={faixa(s.nota)} className="size-6" />
+            <span className="text-2xl leading-none font-bold tabular-nums">
+              {s.nota == null ? "—" : s.nota}
+              {s.nota != null && <span className="text-base font-semibold">/5</span>}
+            </span>
+            <span className="font-semibold">{tn(chaveNivel(s.nota))}</span>
+            {naoVerificada && s.nota != null && <span className="text-sm opacity-85">· {t("saudeNVCurto")}</span>}
+            <span className="ml-auto text-sm font-medium underline underline-offset-2">{t("verAnalise")}</span>
+          </a>
           <Alerta i={i} />
 
-          <section aria-labelledby="como-instalar" className="mt-8 rounded-lg border bg-card p-4 min-[480px]:p-5 animate-fade-in-up" style={{ animationDelay: '150ms' }}>
-            <h2 id="como-instalar" className="mb-1 text-xl font-bold">
+          <section aria-labelledby="como-instalar" className="mt-6 rounded-xl border bg-card p-4 shadow-card min-[480px]:p-5">
+            <h2 id="como-instalar" className="mb-1 text-xl font-semibold">
               {t("instalar")}
             </h2>
             <p className="mb-4 text-sm text-muted-foreground">{t("instalarDica")}</p>
@@ -88,7 +97,7 @@ export async function DetalheItem({ i, lidoEm, comToken }: Props) {
             </ol>
             {i.tipo === "skill" && origem && (
               <p className="mt-3 text-sm">
-                <a href={origem} {...externo} className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline">
+                <a href={origem} {...externo} className="inline-flex min-h-11 items-center text-primary hover:underline">
                   {t("pastaSkill")}
                   {novaAba}
                 </a>
@@ -96,14 +105,26 @@ export async function DetalheItem({ i, lidoEm, comToken }: Props) {
             )}
           </section>
 
+          {i.descricao && (
+            <section aria-labelledby="descricao" className="mt-8">
+              <h2 id="descricao" className="mb-2 text-xl font-semibold">
+                {t("descricao")}
+              </h2>
+              {/* Sources write lists as "- item" lines; keep their line breaks (critique F17). */}
+              <p className="max-w-[68ch] text-[16px] leading-relaxed whitespace-pre-line wrap-anywhere">{i.descricao}</p>
+            </section>
+          )}
+
+          <PainelSeguranca i={i} comToken={comToken} />
+
           {i.skills.length > 0 && (
-            <section aria-labelledby="skills" className="mt-8 animate-fade-in-up" style={{ animationDelay: '200ms' }}>
-              <h2 id="skills" className="mb-3 text-xl font-bold">
+            <section aria-labelledby="skills" className="mt-8">
+              <h2 id="skills" className="mb-3 text-xl font-semibold">
                 {t("skillsNoPlugin")}
               </h2>
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-                {i.skills.map((x, idx) => (
-                  <li key={x} className="rounded-sm border bg-card px-2.5 py-2 font-mono text-[13px] leading-none wrap-anywhere transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md" style={{ animationDelay: `${idx * 30}ms` }}>
+                {i.skills.map((x) => (
+                  <li key={x} className="rounded-md border bg-card px-2.5 py-2 font-mono text-[13px] leading-none wrap-anywhere">
                     {x}
                   </li>
                 ))}
@@ -112,169 +133,79 @@ export async function DetalheItem({ i, lidoEm, comToken }: Props) {
           )}
         </div>
 
-        <aside aria-label={t("ficha")} className="min-w-0 min-[960px]:pt-14 animate-fade-in-up" style={{ animationDelay: '100ms' }}>
-          <div className="mt-8 flex flex-wrap gap-3 min-[960px]:mt-0 min-[960px]:flex-col">
+        <aside aria-label={t("ficha")} className="min-w-0">
+          <div className="grid gap-2">
             {origem && (
-              <Magnet padding={80} magnetStrength={1.8} maxOffset={12} tilt={3} scale={1.02}>
-                <ClickSpark
-                  sparkColor={["#a5b4fc", "#6366f1", "#4338ca"]}
-                  sparkSize={12}
-                  sparkRadius={35}
-                  sparkCount={10}
-                  shape="streak"
-                  duration={600}
-                  easing="ease-out"
-                  glow={0.4}
-                  ring
-                  className="h-full w-full"
-                >
-                  <StarBorder
-                    as="a"
-                    href={origem}
-                    {...externo}
-                    backgroundColor="#4338ca"
-                    textColor="#ffffff"
-                    borderColor="#4338ca"
-                    color="#6366f1"
-                    trailColor="#a5b4fc"
-                    duration={3}
-                    thickness={1.5}
-                    radius={8}
-                    trailLength={0.4}
-                    stars={1}
-                    glow={0.7}
-                    sparkle
-                    hover="lap"
-                    clickPulse
-                    className={cn(btnPrimario, "h-full w-full justify-center")}
-                  >
-                    {t("verOrigem")}
-                    {novaAba}
-                  </StarBorder>
-                </ClickSpark>
-              </Magnet>
+              <a href={origem} {...externo} className={linkLateral}>
+                {t("verOrigem")}
+                {novaAba}
+              </a>
             )}
             {ramo && (
-              <Magnet padding={80} magnetStrength={1.8} maxOffset={10} tilt={2} scale={1.01}>
-                <ClickSpark
-                  sparkColor={["#a5b4fc", "#6366f1"]}
-                  sparkSize={10}
-                  sparkRadius={30}
-                  sparkCount={8}
-                  shape="line"
-                  duration={500}
-                  easing="ease-out"
-                  glow={0.3}
-                  className="h-full w-full"
-                >
-                  <StarBorder
-                    as="a"
-                    href={ramo}
-                    {...externo}
-                    backgroundColor="var(--card)"
-                    textColor="var(--foreground)"
-                    borderColor="var(--border)"
-                    color="#818cf8"
-                    trailColor="#a5b4fc"
-                    duration={4}
-                    thickness={1}
-                    radius={8}
-                    trailLength={0.3}
-                    stars={1}
-                    glow={0.5}
-                    hover="brighten"
-                    clickPulse
-                    className={cn(btnContorno, "h-full w-full justify-center")}
-                  >
-                    {t("verRamo")}
-                    {novaAba}
-                  </StarBorder>
-                </ClickSpark>
-              </Magnet>
+              <a href={ramo} {...externo} className={linkLateral}>
+                {t("verRamo")}
+                {novaAba}
+              </a>
             )}
             {i.homepage && (
-              <Magnet padding={80} magnetStrength={1.8} maxOffset={10} tilt={2} scale={1.01}>
-                <ClickSpark
-                  sparkColor={["#67e8f9", "#0e7490"]}
-                  sparkSize={10}
-                  sparkRadius={30}
-                  sparkCount={8}
-                  shape="dot"
-                  duration={500}
-                  easing="ease-out"
-                  glow={0.3}
-                  className="h-full w-full"
-                >
-                  <StarBorder
-                    as="a"
-                    href={i.homepage}
-                    {...externo}
-                    backgroundColor="var(--card)"
-                    textColor="var(--foreground)"
-                    borderColor="var(--border)"
-                    color="#0e7490"
-                    trailColor="#67e8f9"
-                    duration={4}
-                    thickness={1}
-                    radius={8}
-                    trailLength={0.3}
-                    stars={1}
-                    glow={0.5}
-                    hover="brighten"
-                    clickPulse
-                    className={cn(btnContorno, "h-full w-full justify-center")}
-                  >
-                    {t("site")}
-                    {novaAba}
-                  </StarBorder>
-                </ClickSpark>
-              </Magnet>
+              <a href={i.homepage} {...externo} className={linkLateral}>
+                {t("site")}
+                {novaAba}
+              </a>
             )}
           </div>
-          <dl className="mt-8 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-4 gap-y-2 border-t pt-4 text-sm min-[960px]:mt-4 min-[960px]:rounded-lg min-[960px]:border min-[960px]:p-4">
-            <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '50ms' }}>{t("autor")}</dt>
-            <dd className="wrap-anywhere animate-fade-in-up" style={{ animationDelay: '50ms' }}>{i.autor ?? t("naoInformado")}</dd>
-            <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '70ms' }}>{t("tipo")}</dt>
-            <dd className="animate-fade-in-up" style={{ animationDelay: '70ms' }}>{tt(`tipo.${i.tipo}`)}</dd>
-            <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '90ms' }}>{t("categoria")}</dt>
-            <dd className="animate-fade-in-up" style={{ animationDelay: '90ms' }}>{rotulo(i.categoria, locale)}</dd>
-            <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '110ms' }}>{t("fonte")}</dt>
-            <dd className="animate-fade-in-up" style={{ animationDelay: '110ms' }}>{tt(`fonte.${i.fonteTier}`)}</dd>
+          <dl className="mt-4 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 rounded-xl border bg-card p-4 text-sm">
+            <dt className="text-muted-foreground">{t("autor")}</dt>
+            <dd className="wrap-anywhere">{i.autor ?? t("naoInformado")}</dd>
+            <dt className="text-muted-foreground">{t("tipo")}</dt>
+            <dd>{tt(`tipo.${i.tipo}`)}</dd>
+            <dt className="text-muted-foreground">{t("categoria")}</dt>
+            <dd className="flex flex-wrap items-center gap-x-2">
+              {rotulo(i.categoria, locale)}
+              <a href={sugerirCategoria(i)} {...externo} className="inline-flex min-h-11 items-center text-[13px] text-primary hover:underline">
+                {t("sugerirCategoria")}
+                <span className="sr-only">{tt("site.novaAba")}</span>
+              </a>
+            </dd>
+            <dt className="text-muted-foreground">{t("fonte")}</dt>
+            <dd>
+              <Fonte tier={i.fonteTier} />
+            </dd>
             {i.marketplace && (
               <>
-                <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '130ms' }}>{t("marketplace")}</dt>
-                <dd className="wrap-anywhere animate-fade-in-up" style={{ animationDelay: '130ms' }}>{i.marketplace.nome}</dd>
+                <dt className="text-muted-foreground">{t("marketplace")}</dt>
+                <dd className="wrap-anywhere">{i.marketplace.nome}</dd>
               </>
             )}
-            <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '150ms' }}>{t("repositorio")}</dt>
-            <dd className="wrap-anywhere animate-fade-in-up" style={{ animationDelay: '150ms' }}>
-              <a href={`https://github.com/${i.repositorio}`} {...externo} className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline transition-colors">
+            <dt className="text-muted-foreground">{t("repositorio")}</dt>
+            <dd className="wrap-anywhere">
+              <a href={`https://github.com/${i.repositorio}`} {...externo} className="inline-flex min-h-11 items-center text-primary hover:underline">
                 {i.repositorio}
                 {novaAba}
               </a>
             </dd>
-            <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '170ms' }}>{t("caminho")}</dt>
-            <dd className="font-mono text-[13px] wrap-anywhere animate-fade-in-up" style={{ animationDelay: '170ms' }}>{i.caminho || t("raiz")}</dd>
+            <dt className="text-muted-foreground">{t("caminho")}</dt>
+            <dd className="font-mono text-[13px] wrap-anywhere">{i.caminho || t("raiz")}</dd>
             {s.commit && (
               <>
-                <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '190ms' }}>{t("commit")}</dt>
-                <dd className="font-mono text-[13px] animate-fade-in-up" style={{ animationDelay: '190ms' }} title={s.commit}>
+                <dt className="text-muted-foreground">{t("commit")}</dt>
+                <dd className="font-mono text-[13px]" title={s.commit}>
                   {sha}
                 </dd>
               </>
             )}
             {s.analisadoEm && (
               <>
-                <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '210ms' }}>{t("analisadoEm")}</dt>
-                <dd className="animate-fade-in-up" style={{ animationDelay: '210ms' }}>
+                <dt className="text-muted-foreground">{t("analisadoEm")}</dt>
+                <dd>
                   <time dateTime={s.analisadoEm}>{formatarData(s.analisadoEm, locale)}</time>
                 </dd>
               </>
             )}
-            <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '230ms' }}>{t("rubrica")}</dt>
-            <dd className="animate-fade-in-up" style={{ animationDelay: '230ms' }}>v{s.rubricaVersao}</dd>
-            <dt className="text-muted-foreground animate-fade-in-up" style={{ animationDelay: '250ms' }}>{t("lidoEm")}</dt>
-            <dd className="animate-fade-in-up" style={{ animationDelay: '250ms' }}>
+            <dt className="text-muted-foreground">{t("rubrica")}</dt>
+            <dd>v{s.rubricaVersao}</dd>
+            <dt className="text-muted-foreground">{t("lidoEm")}</dt>
+            <dd>
               <time dateTime={lidoEm}>{formatarData(lidoEm, locale)}</time>
             </dd>
           </dl>
@@ -329,13 +260,13 @@ async function PainelSeguranca({ i, comToken }: { i: Item; comToken: boolean }) 
     <section
       aria-labelledby="seguranca"
       data-faixa={f}
-      className={cn("mt-8 rounded-lg border bg-card p-4 min-[480px]:p-5", coresNota(s.nota).split(" ").find((c) => c.startsWith("border-")), f === "none" && "border-dashed")}
+      className={cn("mt-8 scroll-mt-24 rounded-xl border bg-card p-4 min-[480px]:p-5", coresNota(s.nota).split(" ").find((c) => c.startsWith("border-")), f === "none" && "border-dashed")}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <h2 id="seguranca" className="text-xl font-bold">
+        <h2 id="seguranca" className="text-xl font-semibold">
           {t("seguranca")}
         </h2>
-        <Link href={L(locale, "/metodologia")} className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-2 hover:underline">
+        <Link href={L(locale, "/metodologia")} className="inline-flex min-h-11 items-center text-sm text-primary hover:underline">
           {t("comoCalculamos")}
         </Link>
       </div>
@@ -348,7 +279,7 @@ async function PainelSeguranca({ i, comToken }: { i: Item; comToken: boolean }) 
           {t("desatualizadoDesde", { data: desde })}
         </p>
       )}
-      <div className={cn("mt-1 flex items-center gap-4 rounded-sm border p-4", coresNota(s.nota))}>
+      <div className={cn("mt-1 flex items-center gap-4 rounded-lg border p-4", coresNota(s.nota))}>
         <Escudo f={f} className="size-10 max-[479px]:hidden" />
         <p className="m-0 flex-none text-[40px] leading-none font-extrabold tabular-nums">
           {s.nota == null ? "—" : s.nota}
@@ -441,7 +372,7 @@ async function Alerta({ i }: { i: Item }) {
   const portao = portaoDe(i.seguranca);
   if (n === 0 && portao)
     return (
-      <div role="note" className={cn("mt-4 flex items-start gap-3 rounded-sm border p-4 font-semibold", CORES.bad)}>
+      <div role="note" className={cn("mt-4 flex items-start gap-3 rounded-lg border p-4 font-semibold", CORES.bad)}>
         <Escudo f="bad" className="mt-0.5 size-[22px]" />
         <div>
           <p>{t("aviso0", { motivo: tn("grave", { motivo: textoMotivo(portao.codigo, locale) }) })}</p>
@@ -451,7 +382,7 @@ async function Alerta({ i }: { i: Item }) {
     );
   if (n === 0 && !portao)
     return (
-      <div role="note" className={cn("mt-4 flex items-start gap-3 rounded-sm border p-4 font-semibold", CORES.bad)}>
+      <div role="note" className={cn("mt-4 flex items-start gap-3 rounded-lg border p-4 font-semibold", CORES.bad)}>
         <Escudo f="bad" className="mt-0.5 size-[22px]" />
         <div>
           <p>{t("aviso0SemPortao")}</p>
@@ -460,7 +391,7 @@ async function Alerta({ i }: { i: Item }) {
       </div>
     );
   return (
-    <div role="note" className={cn("mt-4 flex items-start gap-3 rounded-sm border p-4 font-semibold", CORES.high)}>
+    <div role="note" className={cn("mt-4 flex items-start gap-3 rounded-lg border p-4 font-semibold", CORES.high)}>
       <Escudo f="high" className="mt-0.5 size-[22px]" />
       <p>{t("aviso12")}</p>
     </div>

@@ -44,9 +44,6 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
   const [lote, setLote] = useState({ chave, n: LOTE });
   const n = lote.chave === chave ? lote.n : LOTE;
 
-  // Animation key changes when filter/search params change, triggering re-animation
-  const animationKey = sp.toString();
-
   const lista = useRef<HTMLDivElement>(null);
   const focarEm = useRef<number | null>(null);
   useEffect(() => {
@@ -64,7 +61,6 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
     if (link || resultado) sessionStorage.removeItem(ABERTO);
   });
 
-  const total_ = indice?.total ?? total;
   const mudar = (parcial: Partial<Filtro>) => {
     // Picking the default order for the context stores nothing in the URL.
     if ("ordem" in parcial && parcial.ordem === ordemEfetiva({ q: f.q, ordem: "" })) parcial = { ...parcial, ordem: "" };
@@ -90,7 +86,7 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
     ocultos = resultado.ocultosZero;
     restantes = Math.max(0, mostrados - n);
     corpo = mostrados ? (
-      <Grade cartoes={resultado.cartoes.slice(0, n)} onAbrir={abrir} animationKey={animationKey} />
+      <Grade cartoes={resultado.cartoes.slice(0, n)} onAbrir={abrir} />
     ) : (
       // B6: every match is a hidden score-0 item. Saying "nothing found" would be false.
       ocultos > 0 ? (
@@ -163,7 +159,7 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
     <>
       <Filtros
         categorias={categorias}
-        total={total_}
+        total={total}
         f={f}
         ordem={ordemEfetiva(f)}
         aberto={aberto}
@@ -171,7 +167,7 @@ export function Catalogo({ inicial, nInicial, ocultosInicial, total, categorias 
         onMudar={mudar}
       />
       <div ref={lista}>
-        {erro && !resultado ? null : <Contagem n={mostrados} ocultosZero={ocultos} onMostrar={() => mudar({ notaMin: 0 })} />}
+        {erro && !resultado ? null : <Contagem n={mostrados} ocultosZero={ocultos} onMostrar={() => mudar({ notaMin: 0 })} f={f} onMudar={mudar} />}
         {corpo}
         {restantes > 0 && (
           <div className="mt-6 flex justify-center">
