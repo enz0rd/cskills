@@ -13,7 +13,7 @@ Constraints: keep every function (URL filter state, `/` and `Esc`, language swit
 
 ## Direction contract
 
-THESIS: The category standard played straight, at Vercel Templates / Raycast Store finish: a calm dark catalog where search-by-task leads and the security score is the only loud thing. Refuses the noisy AI-directory version (neon glows, sparkles, animated backgrounds, gradient text).
+THESIS: The category standard played straight, at Vercel Templates / Raycast Store finish: a calm dark catalog where search-by-task leads and the security score is the only loud thing. Refuses the noisy AI-directory version (neon glows, sparkles, gradient text). One exception, chosen by the owner on 2026-12-12: a pointer-reactive dot grid behind the hero, dark theme only.
 
 OWN-WORLD: Near-black blue-tinted ground (#0b0d12) with one raised neutral layer (#141824) and hairline borders (#232838); text #e6e8ee / muted #9aa0b4; one violet accent (#7c5cff) only for primary action, focus and selection. Score bands are the only other colours, always with number + label. Rounded 12–16px cards, 1px borders, soft offset shadow on hover only. One workhorse sans (Archivo), JetBrains Mono for commands only. Light theme mirrors the same roles.
 
