@@ -176,7 +176,7 @@ components:
 
 A calm, near-black catalog in the category standard, finished to the Vercel Templates / Raycast Store bar. Search by task leads; everything else is quiet neutral layers and hairlines so the security score is the only loud thing on the page. Dark is the primary rendition; the theme follows `prefers-color-scheme` and the light theme mirrors the same roles with its own values.
 
-Density is medium: a centered hero (title, one-line lede with the live count, a large search, task suggestions), a slim filter toolbar, then a responsive card grid. The item page puts the install steps first, then the score panel with its file-and-line signals, with a metadata sheet in a 21rem side column. Distinction comes from finish and the score system, not from effects: there is one static radial glow above the search and no other atmosphere.
+Density is medium: a centered hero (title, one-line lede with the live count, a large search, task suggestions), a slim filter toolbar, then a responsive card grid. The item page puts the install steps first, then the score panel with its file-and-line signals, with a metadata sheet in a 21rem side column. Distinction comes from finish and the score system, not from effects: one static radial glow above the search, and, in the dark theme only, a dot grid behind the hero (React Bits DotGrid) whose dots light up in the accent near the pointer.
 
 **Key Characteristics:**
 - Blue-tinted near-black ground with one raised surface and 1px hairlines.
@@ -244,7 +244,7 @@ Breakpoints in use: 480px (command block goes row), 640px (filters visible), 720
 
 ## Elevation & Depth
 
-Tonal layering with one soft shadow. Surfaces are flat at rest: the ground, a raised slate and a sunken slate separated by hairlines. One static radial glow of the accent (14% dark, 10% light) sits behind the top of the page. The single shadow token lifts the hero search, the install panel and hovered cards.
+Tonal layering with one soft shadow. Surfaces are flat at rest: the ground, a raised slate and a sunken slate separated by hairlines. One static radial glow of the accent (14% dark, 10% light) sits behind the top of the page. In the dark theme the home hero adds a dot grid (`src/components/DotGrid.tsx`, base #232838, accent #8b74ff, 3px dots on a 22px gap) that reacts only to the pointer, fades out before the cards, draws no frames while still, and stays static under reduced motion. The single shadow token lifts the hero search, the install panel and hovered cards.
 
 ### Shadow Vocabulary
 - **Card shadow** (`0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px -16px rgb(0 0 0 / 0.7)` dark; lighter blue-tinted values in light): hero search, install section, card hover.
@@ -303,7 +303,7 @@ Terminal-black panel, mono 14px, wraps long commands inside the block, copy butt
 - **Do** keep targets at least 44px and filters reachable by keyboard with the visible violet focus outline.
 
 ### Don't:
-- **Don't** add animated backgrounds, neon glows, sparkles or gradient text; the one static radial glow is the only atmosphere.
+- **Don't** add other animated backgrounds, neon glows, sparkles or gradient text; the glow and the hero dot grid are the only atmosphere.
 - **Don't** introduce a second accent hue outside the score bands.
 - **Don't** show "not rated" as 0 or 5, or colour it as good or bad.
 - **Don't** use a score colour for anything that is not a score or a signal.
