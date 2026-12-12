@@ -199,7 +199,11 @@ export function itemSkill(a: {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(a.skillMd)?.[1];
   if (fm === undefined) return "SKILL.md sem cabeçalho";
   const campo = (k: string) => {
-    const v = new RegExp(`^${k}:[ \\t]*(.*)$`, "m").exec(fm)?.[1]?.trim().replace(/^(["'])(.*)\1$/, "$2");
+    const m = new RegExp(`^${k}:[ \\t]*(.*)((?:\\r?\\n(?:[ \\t].*|[ \\t]*))*)`, "m").exec(fm);
+    let v = m?.[1]?.trim();
+    // YAML block scalar (`description: >-` / `|`): the value is the indented lines below, joined.
+    if (v && /^[>|][-+]?$/.test(v)) v = m![2].split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(" ");
+    v = v?.replace(/^(["'])(.*)\1$/, "$2");
     return v ? v : null;
   };
   const titulo = campo("name");

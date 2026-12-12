@@ -1,0 +1,36 @@
+name: Sugerir categoria
+description: Corrigir a categoria de um item do catálogo
+title: "Categoria: "
+labels: [categoria]
+body:
+  - type: input
+    id: item
+    attributes:
+      label: Item
+      description: O id do item, como aparece na página dele (o link "Sugerir categoria" já preenche).
+      placeholder: nome@marketplace ou nome@dono/repo
+    validations:
+      required: true
+  - type: dropdown
+    id: categoria
+    attributes:
+      label: Categoria
+      options:
+        - automation (Automação)
+        - database (Banco de dados)
+        - deployment (Publicação)
+        - design (Design)
+        - finance (Finanças)
+        - development (Desenvolvimento)
+        - documents (Documentos)
+        - learning (Aprendizado)
+        - location (Localização)
+        - marketing (Marketing)
+        - math (Matemática)
+        - migration (Migração)
+        - monitoring (Monitoramento)
+        - productivity (Produtividade)
+        - security (Segurança)
+        - testing (Testes)
+    validations:
+      required: true

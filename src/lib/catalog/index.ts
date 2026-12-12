@@ -7,6 +7,7 @@ import seed from "./index.seed.json";
 import type { Item } from "./normalize";
 import { acharPlugin, acharSkill } from "../ui/plugin";
 import { enxugar } from "./lista";
+import { comCategoria } from "./categoria";
 
 export type { Item, FonteTier, TipoItem } from "./normalize";
 export type { CatalogIndex, Fonte, Source } from "./load";
@@ -38,7 +39,7 @@ async function ler(): Promise<CatalogIndex> {
 // every page made the build send gigabytes between workers ("RangeError: Invalid string length").
 let memo: { em: number; p: Promise<CatalogIndex> } | null = null;
 function carregar(): Promise<CatalogIndex> {
-  if (!memo || Date.now() - memo.em > 5 * 60_000) memo = { em: Date.now(), p: ler() };
+  if (!memo || Date.now() - memo.em > 5 * 60_000) memo = { em: Date.now(), p: ler().then(comCategoria) };
   return memo.p;
 }
 

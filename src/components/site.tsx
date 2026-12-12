@@ -12,6 +12,10 @@ import { Idioma, IdiomaComBusca } from "./idioma";
 const wrap = "mx-auto w-full max-w-[1200px] px-4 sm:px-6";
 export { wrap };
 
+// New sources go through review: the "nova-fonte" issue form, approved by label (workflow aprovar.yml),
+// becomes an entry in src/lib/catalog/sources.json that the indexer scans like any other source.
+const SUGERIR_SKILL = "https://github.com/enz0rd/cskills/issues/new?template=nova-fonte.yml";
+
 export function SiteHeader() {
   const t = useTranslations("site");
   const locale = useLocale();
@@ -58,6 +62,9 @@ export async function SiteFooter() {
         <Link href={L(locale, "/metodologia")} className={linkRodape}>
           {t("metodologia")}
         </Link>
+        <a href={SUGERIR_SKILL} target="_blank" rel="noopener noreferrer" className={linkRodape}>
+          {t("sugerirSkill")}
+        </a>
         <span>{t("rodape")}</span>
         <span>{t("marca")}</span>
       </div>
