@@ -15,6 +15,7 @@ const pt = {
     marca: "© enz0rd — marca: todos os direitos reservados",
     sobre: "Sobre",
     metodologia: "Metodologia",
+    sugerirSkill: "Sugerir skill ou plugin",
     rodape: "Site não oficial, sem vínculo com a Anthropic.",
     novaAba: " (abre em nova aba)",
   },
@@ -94,6 +95,7 @@ const pt = {
   detalhe: {
     voltar: "Todos os itens",
     por: "por {autor}",
+    sugerirCategoria: "Sugerir categoria",
     seguranca: "Segurança",
     comoCalculamos: "Como calculamos",
     aviso:
@@ -225,10 +227,12 @@ const pt = {
     database: "Banco de dados",
     deployment: "Publicação",
     design: "Design",
+    finance: "Finanças",
     development: "Desenvolvimento",
     documents: "Documentos",
     learning: "Aprendizado",
     location: "Localização",
+    marketing: "Marketing",
     math: "Matemática",
     migration: "Migração",
     monitoring: "Monitoramento",

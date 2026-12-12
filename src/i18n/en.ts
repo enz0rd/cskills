@@ -15,6 +15,7 @@ const en: Mensagens = {
     marca: "© enz0rd — brand: all rights reserved",
     sobre: "About",
     metodologia: "Methodology",
+    sugerirSkill: "Suggest a skill or plugin",
     rodape: "Unofficial site, not affiliated with Anthropic.",
     novaAba: " (opens in a new tab)",
   },
@@ -94,6 +95,7 @@ const en: Mensagens = {
   detalhe: {
     voltar: "All items",
     por: "by {autor}",
+    sugerirCategoria: "Suggest category",
     seguranca: "Security",
     comoCalculamos: "How we score",
     aviso:
@@ -225,10 +227,12 @@ const en: Mensagens = {
     database: "Database",
     deployment: "Deployment",
     design: "Design",
+    finance: "Finance",
     development: "Development",
     documents: "Documents",
     learning: "Learning",
     location: "Location",
+    marketing: "Marketing",
     math: "Math",
     migration: "Migration",
     monitoring: "Monitoring",

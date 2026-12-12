@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { normalize, porTitulo, type Item } from "./normalize.ts";
+import { itemSkill, normalize, porTitulo, type Item } from "./normalize.ts";
 
 const REPO = "anthropics/claude-plugins-official";
 const raw = JSON.parse(
@@ -107,4 +107,12 @@ test("B1: displayName decides the position, not the install name", () => {
   };
   const titulos = normalize(raw, "o/r", "x").itens.map((i) => i.titulo);
   assert.deepEqual(titulos, ["Alpha Tool", "mm-plugin", "Omega"]);
+});
+
+test("SKILL.md: YAML block scalar description (>-) is read as its text", () => {
+  const skillMd = "---\nname: pdf\ndescription: >-\n  Read and fill\n  PDF forms.\nlicense: MIT\n---\nbody";
+  const i = itemSkill({ repo: "a/b", sha: "0".repeat(40), caminho: "pdf", skillMd, fonteTier: "curada" });
+  assert.equal(typeof i === "object" && i.descricao, "Read and fill PDF forms.");
+  const j = itemSkill({ repo: "a/b", sha: "0".repeat(40), caminho: "x", skillMd: "---\nname: x\ndescription: one line\n---", fonteTier: "curada" });
+  assert.equal(typeof j === "object" && j.descricao, "one line");
 });

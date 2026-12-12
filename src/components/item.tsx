@@ -21,6 +21,10 @@ type Props = { i: Item; lidoEm: string; comToken: boolean };
 const gh = (repo: string, tipo: "tree" | "blob", ref: string, caminho: string) =>
   `https://github.com/${repo}/${tipo}/${ref}${caminho ? `/${caminho}` : ""}`;
 
+// Opens the "categoria" issue form with the item filled in; approved ones go into src/lib/catalog/categorias.json.
+const sugerirCategoria = (i: Item) =>
+  `https://github.com/enz0rd/cskills/issues/new?${new URLSearchParams({ template: "categoria.yml", title: `Categoria: ${i.id}`, item: i.id })}`;
+
 // F5.1: "Ver origem" at the analyzed commit; "Ver no ramo principal" for the current version.
 export function linksDeOrigem(i: Item) {
   const sha = i.seguranca.commit;
@@ -57,6 +61,9 @@ export async function DetalheItem({ i, lidoEm, comToken }: Props) {
             <p className="mt-4 mb-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-muted-foreground">
               <span className="text-xs font-semibold tracking-wider uppercase">{tt(`tipo.${i.tipo}`)}</span>
               <Etiqueta categoria={i.categoria} />
+              <a href={sugerirCategoria(i)} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">
+                {t("sugerirCategoria")}
+              </a>
               <Fonte tier={i.fonteTier} repositorio={i.repositorio} />
             </p>
             <h1 id="titulo-item" tabIndex={-1} className="text-[clamp(28px,6vw,40px)] leading-tight font-bold wrap-anywhere outline-none">

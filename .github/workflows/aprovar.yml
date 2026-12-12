@@ -1,0 +1,59 @@
+# Maintainer adds the "aprovado" label to a "categoria" or "nova-fonte" issue (only people with
+# triage access can label) → scripts/aprovar.ts validates the form and edits the JSON → a branch,
+# and a comment on the issue with the link to open its PR (Actions may not create PRs in this repo).
+# The commit says "Closes #N", so merging closes the issue; merging deploys main. The issue text is untrusted: it reaches the script only
+# through env, never through ${{ }} inside a run block.
+name: aprovar
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: aprovar-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  pr:
+    if: github.event.label.name == 'aprovado'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+    env:
+      N: ${{ github.event.issue.number }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x" # runs .ts directly: Node 22.18 or later
+
+      - name: Aplicar
+        id: aplicar
+        run: node scripts/aprovar.ts
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+
+      - name: Enviar ramo e avisar
+        env:
+          TITULO: ${{ steps.aplicar.outputs.titulo }}
+        run: |
+          git switch -c "aprovado/issue-$N"
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -am "$TITULO" -m "Closes #$N"
+          git push -q --force origin HEAD
+          link="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...aprovado/issue-$N?expand=1"
+          printf 'Pronto: `%s`.\n\nAbra o PR por aqui e faça o merge para publicar: %s\n' "$TITULO" "$link" > aviso.md
+          gh issue comment "$N" --body-file aviso.md
+
+      - name: Avisar na issue
+        if: failure()
+        run: |
+          [ -f motivo.txt ] || echo "Não deu para aplicar esta sugestão. Veja o log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > motivo.txt
+          gh issue comment "$N" --body-file motivo.txt
