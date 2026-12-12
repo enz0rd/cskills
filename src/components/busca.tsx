@@ -1,32 +1,43 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Simbolo } from "./marca";
 import { useLocale, useTranslations } from "next-intl";
 import { trocarParametros } from "@/lib/ui/indice";
+import { cn } from "@/lib/utils";
 
-export function CampoBusca(props: React.ComponentProps<"input">) {
+type Campo = React.ComponentProps<"input"> & { grande?: boolean };
+
+export function CampoBusca({ grande = false, className, ...props }: Campo) {
   const t = useTranslations("busca");
   return (
-    <div role="search" className="search-focus relative min-w-0 flex-1 basis-full max-[539px]:order-3 min-[540px]:basis-0 md:ml-auto md:max-w-[560px]">
+    <div role="search" className={cn("relative min-w-0", className)}>
       <label htmlFor="busca" className="sr-only">
         {t("rotulo")}
       </label>
-      <Simbolo className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted-foreground transition-opacity duration-200 peer-focus:opacity-50" />
+      <Simbolo
+        className={cn(
+          "pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground",
+          grande ? "left-4 size-6" : "left-3 size-5",
+        )}
+      />
       <input
         id="busca"
         type="search"
-        placeholder={t("rotulo")}
+        placeholder={grande ? t("placeholderGrande") : t("rotulo")}
         autoComplete="off"
         spellCheck={false}
         aria-keyshortcuts="/"
         aria-controls="lista"
-        className="peer min-h-11 w-full rounded-sm border border-input bg-card py-2.5 pr-11 pl-10 text-base text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-200 focus:ring-2 focus:ring-ring/30 focus:border-ring"
+        className={cn(
+          "peer w-full border border-input bg-card text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-150 focus:border-ring focus:ring-4 focus:ring-ring/20 focus:outline-none",
+          grande ? "min-h-14 rounded-lg pr-14 pl-13 text-lg shadow-card" : "min-h-11 rounded-md pr-11 pl-10 text-base",
+        )}
         {...props}
       />
       <kbd
         aria-hidden
-        className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded border bg-muted px-[7px] py-1 font-mono text-xs leading-none text-muted-foreground peer-focus:hidden peer-[:not(:placeholder-shown)]:hidden transition-opacity duration-200"
+        className="absolute top-1/2 right-3 -translate-y-1/2 rounded-sm border bg-muted px-[7px] py-1 font-mono text-xs leading-none text-muted-foreground pointer-coarse:hidden peer-focus:hidden peer-[:not(:placeholder-shown)]:hidden"
       >
         /
       </kbd>
@@ -36,7 +47,7 @@ export function CampoBusca(props: React.ComponentProps<"input">) {
 
 // Typing updates ?q= after 60 ms (design: SearchBox). On the list (/pt, /en) it only
 // rewrites the URL; elsewhere it goes back to the list with the term.
-export function Busca() {
+export function Busca({ grande = false, className }: { grande?: boolean; className?: string }) {
   const sp = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
@@ -78,6 +89,8 @@ export function Busca() {
 
   return (
     <CampoBusca
+      grande={grande}
+      className={className}
       ref={ref}
       value={valor}
       onChange={(e) => {
@@ -92,5 +105,17 @@ export function Busca() {
         }
       }}
     />
+  );
+}
+
+// Header search on every page but the list, where the big search in the hero takes its place
+// (one #busca on the page, one "/" shortcut).
+export function BuscaCabecalho() {
+  const locale = useLocale();
+  if (usePathname() === `/${locale}`) return null;
+  return (
+    <Suspense fallback={<CampoBusca className="w-full max-w-[420px]" />}>
+      <Busca className="w-full max-w-[420px]" />
+    </Suspense>
   );
 }

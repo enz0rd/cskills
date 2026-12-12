@@ -30,7 +30,43 @@ export function inferirCategoria(i: Pick<Item, "nome" | "titulo" | "descricao">)
   return REGRAS.find(([, re]) => re.test(texto))?.[0] ?? null;
 }
 
-// Order: hand correction, then the source's category, then the guess.
+// Sources send ~85 free-form categories ("developer-tools", "Developer Tools", "ai-ml"…); the site
+// shows only the keys above. A source value maps here, or is dropped and the item is guessed.
+const VALIDAS = new Set(REGRAS.map(([k]) => k));
+const SINONIMOS: Record<string, string> = {
+  frontend: "design", creative: "design", media: "design", "media-processing": "design", video: "design", assets: "design", accessibility: "design",
+  "developer-tools": "development", "development-tools": "development", tooling: "development", api: "development", languages: "development",
+  web: "development", mobile: "development", sdk: "development", git: "development", "github-and-git": "development", backend: "development",
+  architecture: "development", engineering: "development", "claude-code": "development", "code-intelligence": "development",
+  "environment-and-config": "development", "skill-development": "development",
+  documentation: "documents", docs: "documents", cms: "documents",
+  utilities: "productivity", leadership: "productivity", business: "productivity", product: "productivity", communication: "productivity",
+  woocommerce: "productivity", memory: "productivity", "knowledge-and-memory": "productivity", "project-management": "productivity",
+  "social-and-lifestyle": "productivity",
+  compliance: "security", auth: "security", governance: "security",
+  research: "learning", "research-ops": "learning", knowledge: "learning",
+  workflows: "automation", workflow: "automation", hooks: "automation", orchestration: "automation", integrations: "automation",
+  agents: "automation", "agent-development": "automation", "web-and-retrieval": "automation", ai: "automation", "ai-ml": "automation",
+  "ai-and-reasoning": "automation",
+  quality: "testing",
+  data: "database", "data-and-visualization": "database",
+  infrastructure: "deployment", devops: "deployment", operations: "deployment",
+  performance: "monitoring",
+  modernization: "migration",
+  "business-growth": "marketing", seo: "marketing", commercial: "marketing", "content-creation": "marketing",
+  payments: "finance", blockchain: "finance",
+};
+
+export function daFonte(v: string | null): string | null {
+  if (!v) return null;
+  const k = v.trim().toLowerCase().replace(/[\s_]+/g, "-");
+  return VALIDAS.has(k) ? k : (SINONIMOS[k] ?? null);
+}
+
+// Order: hand correction, then the source's category (mapped to a site key), then the guess.
 export function comCategoria<T extends { itens: Item[] }>(c: T, fixas: Record<string, string> = correcoes): T {
-  return { ...c, itens: c.itens.map((i) => ({ ...i, categoria: (Object.hasOwn(fixas, i.id) ? fixas[i.id] : null) ?? i.categoria ?? inferirCategoria(i) })) };
+  return {
+    ...c,
+    itens: c.itens.map((i) => ({ ...i, categoria: (Object.hasOwn(fixas, i.id) ? fixas[i.id] : null) ?? daFonte(i.categoria) ?? inferirCategoria(i) })),
+  };
 }
