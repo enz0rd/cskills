@@ -14,5 +14,9 @@ test("prerender: only the requested kind, official first, then by score, capped"
     item("d@x", "plugin", "curada", 3),
   ];
   assert.deepEqual(paraPrerender(itens, "plugin", 3).map((i: { id: string }) => i.id), ["o@x", "c@x", "d@x"]);
-  assert.deepEqual(paraPrerender(itens, "skill").map((i: { id: string }) => i.id), ["s@x"]);
+  assert.deepEqual(paraPrerender(itens, "skill", 1).map((i: { id: string }) => i.id), ["s@x"]);
+});
+
+test("prerender: the default builds no detail page ahead (rendered on first visit)", () => {
+  assert.deepEqual(paraPrerender([item("s@x", "skill", "oficial", 5)], "skill"), []);
 });

@@ -1,11 +1,12 @@
-// Which detail pages are prerendered at build (generateStaticParams). With thousands of items,
-// prerendering every page in both languages makes the build too slow, so only the first
-// MAX_PRERENDER items of each kind are built ahead: official source first, then curated, then
-// discovered; within that, higher score first. Every other page renders on its first visit and
-// is cached (the routes look items up in the current catalog, so nothing else changes).
+// Which detail pages are prerendered at build (generateStaticParams). Set to 0: every detail page
+// renders on its first visit and is cached (revalidate 6h), so a deploy stores no copy of the
+// catalog's pages. Before, each page showed the index's read time ("Lido em"), which changes on
+// every indexer run, so the 400 per language were rewritten and stored again on every deploy
+// (~300 MB each). shortcut: first visit to a page renders it (slower once), upgrade by raising
+// this number if cold renders become a problem.
 import type { FonteTier, Item } from "./normalize.ts";
 
-export const MAX_PRERENDER = 400;
+export const MAX_PRERENDER = 0;
 
 const ORDEM: Record<FonteTier, number> = { oficial: 0, curada: 1, descoberta: 2 };
 
