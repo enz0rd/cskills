@@ -1,11 +1,14 @@
-# F6.1: runs the indexer every 6 hours (and by hand) and publishes index.json to the orphan
-# `data` branch. The site reads it from the raw URL (CSKILLS_INDEX_URL), so no deploy is needed.
+# F6.1: runs the indexer every 6 hours (and by hand) and publishes index.json two ways:
+# - the orphan `data` branch (read by the scan as the previous index, and by the site through
+#   CSKILLS_INDEX_URL);
+# - main, as a commit of its own, so Vercel deploys the new index on every run (the merge
+#   into main is direct, no PR).
 #
 # Two jobs so the job that reads third-party repositories never holds a write token:
 # - scan: contents: read, no persisted credentials. Static analysis only (D10): nothing from
 #   the analyzed repositories is run, installed or imported.
-# - publicar: contents: write, only pushes the one file to `data`. GitHub cannot scope
-#   contents: write to a single branch; this job only touches refs/heads/data.
+# - publicar: contents: write, only pushes index.json to `data` and to main. It never copies
+#   vercel.json: main's vercel.json keeps deploys on.
 #
 # Optional secret CSKILLS_SCAN_TOKEN: a read-only token (fine-grained PAT, public repositories,
 # no permissions). With it the indexer turns on source 3 (code search) and full repository
@@ -84,6 +87,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
       - uses: actions/download-artifact@v4
         with:
           name: index
@@ -103,3 +110,14 @@ jobs:
           git -c user.name="cskills-indexer" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "index.json $(date -u +%Y-%m-%dT%H:%MZ)"
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/data
+
+      # Direct merge into main: only index.json changes, so only the index is committed. The
+      # push deploys through Vercel's git integration (main has deploymentEnabled: true).
+      - name: Publicar na main (deploy)
+        run: |
+          cp saida/index.json index.json
+          git add index.json
+          if git diff --cached --quiet; then echo "índice sem mudança"; exit 0; fi
+          git -c user.name="cskills-indexer" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "index.json $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin HEAD:main
